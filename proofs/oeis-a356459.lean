@@ -103,7 +103,7 @@ theorem hyperbola {R : Type*} [AddCommMonoid R] (n : ℕ) (F : ℕ → ℕ → R
 theorem weighted_expand (n : ℕ) : (weightedSum n:ℝ)=(n.factorial:ℝ)*
     ∑ j∈Icc 1 n, ∑ d∈Icc 1 (n/j), (d:ℝ)/(j.factorial:ℝ) := by
   rw [← hyperbola]
-  simp only [weightedSum,Nat.cast_sum,Nat.cast_mul,mul_sum]
+  simp only [weightedSum,OMA.S_oeis_a356459.a,Nat.cast_sum,Nat.cast_mul,mul_sum]
   refine sum_congr rfl (fun k hk => sum_congr rfl (fun d hd => ?_))
   have hle : k/d ≤ n := (Nat.div_le_self ..).trans (mem_Icc.mp hk).2
   rw [Nat.cast_div (Nat.factorial_dvd_factorial hle) (by positivity)]

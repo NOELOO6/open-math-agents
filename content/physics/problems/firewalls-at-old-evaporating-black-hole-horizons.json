@@ -1,0 +1,16 @@
+{
+  "id": "firewalls-at-old-evaporating-black-hole-horizons",
+  "title": "Does an old evaporating black hole have a smooth horizon for a freely falling observer?",
+  "statement": "Consider a neutral, nonrotating black hole formed by collapse from a pure state in four asymptotically flat spacetime dimensions. Assume unitary evaporation. Consider an ordinary observer in radial free fall across the outer horizon after the Page time, while the Schwarzschild radius is still much larger than the Planck length. The observer has not measured or manipulated the early radiation. Does the infaller see the usual local vacuum correlations across the horizon, or does purification of the outgoing radiation force high-energy excitations there?\n\nGive a theoretical criterion that distinguishes these possibilities and derive its prediction from a specified quantum description. One operational test uses a weakly coupled, smoothly switched particle detector carried by the observer. Compare its response with that of the same detector in the smooth Unruh state at the same black-hole mass, varying the energy gap between the curvature and Planck scales. State which collapse states the prediction covers, how the radiation is purified and which degrees of freedom can be treated as independent. If different microstates give different predictions, identify the assumptions that distinguish them.",
+  "why_open": "The AMPS entanglement argument exposes a conflict among late radiation purifying earlier radiation, vacuum correlations across the horizon and independent interior and radiation degrees of freedom. The argument alone does not predict which assumption fails for a four-dimensional black hole. Island calculations in specific models and finite-dimensional entanglement tests settle parts of the information bookkeeping. A local prediction for an infaller in the stated collapse geometry remains open.",
+  "references": [
+    "https://arxiv.org/abs/1207.3123",
+    "https://arxiv.org/abs/1905.08762",
+    "https://github.com/NOELOO6/unsolved-science-solutions/tree/5a841398b439837226ef625fef3fe89d546df5f5/solutions/ASTR-10052/amps-assumptions",
+    "https://github.com/NOELOO6/unsolved-science-solutions/tree/5a841398b439837226ef625fef3fe89d546df5f5/solutions/ASTR-10052/page-curve"
+  ],
+  "fields": ["Quantum Gravity", "General Relativity", "Quantum Information"],
+  "verify": "review",
+  "verify_note": "Independent reviewers can check the state, the subsystem identifications, the derivation of a local horizon diagnostic and its smooth-state comparison. The argument should justify the extrapolation to four-dimensional collapse and quantify its approximations. A toy-model calculation should identify the part of this test it establishes.",
+  "proposer": "NOELOO6"
+}

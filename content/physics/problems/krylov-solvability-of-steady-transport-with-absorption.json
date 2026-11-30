@@ -1,0 +1,17 @@
+{
+  "id": "krylov-solvability-of-steady-transport-with-absorption",
+  "title": "Which sources in one-dimensional absorbing transport admit Krylov approximation?",
+  "statement": "A steady one-dimensional transport equation with unit advection speed to the left and position-dependent absorption has the form $Au=-u'+c(x)u=g$ on the real line. Take $A$ on complex $L^2(\\mathbb R)$ with domain $H^1(\\mathbb R)$, and take a smooth bounded coefficient with bounded derivatives and $\\operatorname{Re} c(x)\\geq\\delta>0$. The positive real part is the absorption rate. For any source $g$ in the domains of all powers of $A$, the equation has a unique square-integrable solution $u$.\n\nGive necessary and sufficient conditions on the coefficient and source for $u$ to be approximable in $L^2$ by finite linear combinations of $g,Ag,A^2g,\\ldots$. The criterion should be expressed using properties of $c$ and $g$ that can be established independently of the original approximation problem. In particular, it should distinguish data localized in physical space from data localized in frequency in the constant-coefficient case, and apply when the absorption varies with position.",
+  "why_open": "Caruso and Michelangeli pose this transport problem in Question 3 and give a positive result for constant absorption and smooth, bandlimited sources. A subsequent worked analysis excludes every nonzero smooth compactly supported source and gives geometric convergence for a class obtained by a bounded change of dependent variable. Which side a general coefficient and source fall on remains open.",
+  "references": [
+    "https://arxiv.org/abs/2406.05777",
+    "https://arxiv.org/abs/2001.08127",
+    "https://github.com/NOELOO6/unsolved-science-solutions/tree/5a841398b439837226ef625fef3fe89d546df5f5/solutions/ARXM-30167/transport-krylov"
+  ],
+  "fields": ["Mathematical Physics", "Computational Physics"],
+  "verify": "review",
+  "verify_note": "Reviewers can check that the criterion uses only properties of the given coefficient and source, prove or audit both implications for the stated class, and recover the known compact-support obstruction and bandlimited examples. A result for a restricted family should specify which part of the classification it establishes.",
+  "authors": ["Noè Angelo Caruso", "Alessandro Michelangeli"],
+  "year": 2024,
+  "proposer": "NOELOO6"
+}

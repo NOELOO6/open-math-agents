@@ -3372,1052 +3372,4903 @@ theorem H123_cert (TB : ℕ) (s0 : S3) (hTB : 240 ≤ TB) (hs : st TB = s0) (C :
     (fun T h30 he => (hH T h30).2 he)
 
 
-/-! ### The finite computation.  The states every 250 steps are produced by the elaborator (they are not written in this
-file) and each of them is checked by the kernel. -/
+/-! The 16-step checkpoints and three boundary tests of mw079's companion full left-axis certificate keep each kernel reduction small. The exception masks and independent integer replay use the window starting at time 3500. -/
 
 def ini : S3 := ⟨2 ^ 0, 0, 0⟩
 
-def chunkokg (d t : ℕ) (s : S3) : Prop :=
-  ∀ j, j < d → (decide (t + j = 0) || (idok (iter3 j t s).g (iter3 (j + 48) t s).g (iter3 (j + 96) t s).g
-    (iter3 (j + 144) t s).g && hok (t + j) (iter3 j t s).g)) = true
-
-lemma chunk_idsg (d t : ℕ) (s : S3) (hs : st t = s) (h : chunkokg d t s) :
-    ∀ n, 1 ≤ n → t ≤ n → n < t + d → IdsQ n ∧ hok n (G n) = true := by
-  intro n h0 h1 h2
-  obtain ⟨j, rfl⟩ : ∃ j, n = t + j := ⟨n - t, by omega⟩
-  have hj := h j (by omega)
-  rw [Bool.or_eq_true] at hj
-  rcases hj with hj | hj
-  · exact absurd (of_decide_eq_true hj) (by omega)
-  · rw [Bool.and_eq_true] at hj
-    refine ⟨IdsQ_of_idok (t + j) ?_, ?_⟩
-    · rw [G_iter t j s hs, show t + j + 48 = t + (j + 48) by omega, G_iter t (j + 48) s hs,
-        show t + j + 96 = t + (j + 96) by omega, G_iter t (j + 96) s hs,
-        show t + j + 144 = t + (j + 144) by omega, G_iter t (j + 144) s hs]
-      exact hj.1
-    · rw [G_iter t j s hs]
-      exact hj.2
-
 lemma st_0 : st 0 = ini := rfl
 
-lemma S3_mk_eq (s : S3) (a b c : ℕ) (ha : a = s.g) (hb : b = s.re) (hc : c = s.rd) : s = S3.mk a b c := by
-  subst ha hb hc
+lemma st_next (d t : ℕ) (s : S3) (hs : st t = s) (s' : S3) (h : s' = iter3 d t s) : st (t + d) = s' := by
+  rw [st_add d t, hs]
+  exact h.symm
+
+/-- the identities with lag 144, lag 48 and lag 96 -/
+def idA (g0 g144 : ℕ) : Bool := decide (rowp g144 1300 0 429 = rowp g0 1156 0 429)
+def idB (g0 g48 : ℕ) : Bool :=
+  decide (segp g48 1253 381 48 = segp g0 1157 429 48) && decide (segp g0 1157 428 48 = segp g48 1253 380 48)
+def idC (g0 g96 : ℕ) : Bool :=
+  decide (segp g0 1157 381 96 = segp g96 1205 429 96) && decide (rowp g96 1300 429 872 = rowp g0 1252 381 872) &&
+  decide (segp g96 1205 428 96 = segp g0 1157 380 96)
+
+lemma idok_of (g0 g48 g96 g144 : ℕ) (a : idA g0 g144 = true) (b : idB g0 g48 = true) (c : idC g0 g96 = true) :
+    idok g0 g48 g96 g144 = true := by
+  unfold idok
+  unfold idA at a
+  unfold idB at b
+  unfold idC at c
+  rw [Bool.and_eq_true] at b
+  rw [Bool.and_eq_true, Bool.and_eq_true] at c
+  rw [a, b.1, b.2, c.1.1, c.1.2, c.2]
   rfl
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg1 : {n : ℕ // n = (iter3 100 0 ini).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre1 : {n : ℕ // n = (iter3 100 0 ini).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd1 : {n : ℕ // n = (iter3 100 0 ini).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_0 : iter3 100 0 ini = (S3.mk ckg1.1 ckre1.1 ckrd1.1) :=
-  S3_mk_eq (iter3 100 0 ini) _ _ _ ckg1.2 ckre1.2 ckrd1.2
-
-lemma st_100 : st 100 = (S3.mk ckg1.1 ckre1.1 ckrd1.1) := by
-  have h := st_add 100 0
-  rw [st_0] at h
-  exact h.trans step_0
-
-set_option maxRecDepth 1000000 in
-lemma ok_0 : chunkokg 100 0 ini := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg2 : {n : ℕ // n = (iter3 100 100 (S3.mk ckg1.1 ckre1.1 ckrd1.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre2 : {n : ℕ // n = (iter3 100 100 (S3.mk ckg1.1 ckre1.1 ckrd1.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd2 : {n : ℕ // n = (iter3 100 100 (S3.mk ckg1.1 ckre1.1 ckrd1.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_100 : iter3 100 100 (S3.mk ckg1.1 ckre1.1 ckrd1.1) = (S3.mk ckg2.1 ckre2.1 ckrd2.1) :=
-  S3_mk_eq (iter3 100 100 (S3.mk ckg1.1 ckre1.1 ckrd1.1)) _ _ _ ckg2.2 ckre2.2 ckrd2.2
-
-lemma st_200 : st 200 = (S3.mk ckg2.1 ckre2.1 ckrd2.1) := by
-  have h := st_add 100 100
-  rw [st_100] at h
-  exact h.trans step_100
-
-set_option maxRecDepth 1000000 in
-lemma ok_100 : chunkokg 100 100 (S3.mk ckg1.1 ckre1.1 ckrd1.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg3 : {n : ℕ // n = (iter3 100 200 (S3.mk ckg2.1 ckre2.1 ckrd2.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre3 : {n : ℕ // n = (iter3 100 200 (S3.mk ckg2.1 ckre2.1 ckrd2.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd3 : {n : ℕ // n = (iter3 100 200 (S3.mk ckg2.1 ckre2.1 ckrd2.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_200 : iter3 100 200 (S3.mk ckg2.1 ckre2.1 ckrd2.1) = (S3.mk ckg3.1 ckre3.1 ckrd3.1) :=
-  S3_mk_eq (iter3 100 200 (S3.mk ckg2.1 ckre2.1 ckrd2.1)) _ _ _ ckg3.2 ckre3.2 ckrd3.2
-
-lemma st_300 : st 300 = (S3.mk ckg3.1 ckre3.1 ckrd3.1) := by
-  have h := st_add 100 200
-  rw [st_200] at h
-  exact h.trans step_200
-
-set_option maxRecDepth 1000000 in
-lemma ok_200 : chunkokg 100 200 (S3.mk ckg2.1 ckre2.1 ckrd2.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg4 : {n : ℕ // n = (iter3 100 300 (S3.mk ckg3.1 ckre3.1 ckrd3.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre4 : {n : ℕ // n = (iter3 100 300 (S3.mk ckg3.1 ckre3.1 ckrd3.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd4 : {n : ℕ // n = (iter3 100 300 (S3.mk ckg3.1 ckre3.1 ckrd3.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_300 : iter3 100 300 (S3.mk ckg3.1 ckre3.1 ckrd3.1) = (S3.mk ckg4.1 ckre4.1 ckrd4.1) :=
-  S3_mk_eq (iter3 100 300 (S3.mk ckg3.1 ckre3.1 ckrd3.1)) _ _ _ ckg4.2 ckre4.2 ckrd4.2
-
-lemma st_400 : st 400 = (S3.mk ckg4.1 ckre4.1 ckrd4.1) := by
-  have h := st_add 100 300
-  rw [st_300] at h
-  exact h.trans step_300
-
-set_option maxRecDepth 1000000 in
-lemma ok_300 : chunkokg 100 300 (S3.mk ckg3.1 ckre3.1 ckrd3.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg5 : {n : ℕ // n = (iter3 100 400 (S3.mk ckg4.1 ckre4.1 ckrd4.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre5 : {n : ℕ // n = (iter3 100 400 (S3.mk ckg4.1 ckre4.1 ckrd4.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd5 : {n : ℕ // n = (iter3 100 400 (S3.mk ckg4.1 ckre4.1 ckrd4.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_400 : iter3 100 400 (S3.mk ckg4.1 ckre4.1 ckrd4.1) = (S3.mk ckg5.1 ckre5.1 ckrd5.1) :=
-  S3_mk_eq (iter3 100 400 (S3.mk ckg4.1 ckre4.1 ckrd4.1)) _ _ _ ckg5.2 ckre5.2 ckrd5.2
-
-lemma st_500 : st 500 = (S3.mk ckg5.1 ckre5.1 ckrd5.1) := by
-  have h := st_add 100 400
-  rw [st_400] at h
-  exact h.trans step_400
-
-set_option maxRecDepth 1000000 in
-lemma ok_400 : chunkokg 100 400 (S3.mk ckg4.1 ckre4.1 ckrd4.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg6 : {n : ℕ // n = (iter3 100 500 (S3.mk ckg5.1 ckre5.1 ckrd5.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre6 : {n : ℕ // n = (iter3 100 500 (S3.mk ckg5.1 ckre5.1 ckrd5.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd6 : {n : ℕ // n = (iter3 100 500 (S3.mk ckg5.1 ckre5.1 ckrd5.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_500 : iter3 100 500 (S3.mk ckg5.1 ckre5.1 ckrd5.1) = (S3.mk ckg6.1 ckre6.1 ckrd6.1) :=
-  S3_mk_eq (iter3 100 500 (S3.mk ckg5.1 ckre5.1 ckrd5.1)) _ _ _ ckg6.2 ckre6.2 ckrd6.2
-
-lemma st_600 : st 600 = (S3.mk ckg6.1 ckre6.1 ckrd6.1) := by
-  have h := st_add 100 500
-  rw [st_500] at h
-  exact h.trans step_500
-
-set_option maxRecDepth 1000000 in
-lemma ok_500 : chunkokg 100 500 (S3.mk ckg5.1 ckre5.1 ckrd5.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg7 : {n : ℕ // n = (iter3 100 600 (S3.mk ckg6.1 ckre6.1 ckrd6.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre7 : {n : ℕ // n = (iter3 100 600 (S3.mk ckg6.1 ckre6.1 ckrd6.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd7 : {n : ℕ // n = (iter3 100 600 (S3.mk ckg6.1 ckre6.1 ckrd6.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_600 : iter3 100 600 (S3.mk ckg6.1 ckre6.1 ckrd6.1) = (S3.mk ckg7.1 ckre7.1 ckrd7.1) :=
-  S3_mk_eq (iter3 100 600 (S3.mk ckg6.1 ckre6.1 ckrd6.1)) _ _ _ ckg7.2 ckre7.2 ckrd7.2
-
-lemma st_700 : st 700 = (S3.mk ckg7.1 ckre7.1 ckrd7.1) := by
-  have h := st_add 100 600
-  rw [st_600] at h
-  exact h.trans step_600
-
-set_option maxRecDepth 1000000 in
-lemma ok_600 : chunkokg 100 600 (S3.mk ckg6.1 ckre6.1 ckrd6.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg8 : {n : ℕ // n = (iter3 100 700 (S3.mk ckg7.1 ckre7.1 ckrd7.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre8 : {n : ℕ // n = (iter3 100 700 (S3.mk ckg7.1 ckre7.1 ckrd7.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd8 : {n : ℕ // n = (iter3 100 700 (S3.mk ckg7.1 ckre7.1 ckrd7.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_700 : iter3 100 700 (S3.mk ckg7.1 ckre7.1 ckrd7.1) = (S3.mk ckg8.1 ckre8.1 ckrd8.1) :=
-  S3_mk_eq (iter3 100 700 (S3.mk ckg7.1 ckre7.1 ckrd7.1)) _ _ _ ckg8.2 ckre8.2 ckrd8.2
-
-lemma st_800 : st 800 = (S3.mk ckg8.1 ckre8.1 ckrd8.1) := by
-  have h := st_add 100 700
-  rw [st_700] at h
-  exact h.trans step_700
-
-set_option maxRecDepth 1000000 in
-lemma ok_700 : chunkokg 100 700 (S3.mk ckg7.1 ckre7.1 ckrd7.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg9 : {n : ℕ // n = (iter3 100 800 (S3.mk ckg8.1 ckre8.1 ckrd8.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre9 : {n : ℕ // n = (iter3 100 800 (S3.mk ckg8.1 ckre8.1 ckrd8.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd9 : {n : ℕ // n = (iter3 100 800 (S3.mk ckg8.1 ckre8.1 ckrd8.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_800 : iter3 100 800 (S3.mk ckg8.1 ckre8.1 ckrd8.1) = (S3.mk ckg9.1 ckre9.1 ckrd9.1) :=
-  S3_mk_eq (iter3 100 800 (S3.mk ckg8.1 ckre8.1 ckrd8.1)) _ _ _ ckg9.2 ckre9.2 ckrd9.2
-
-lemma st_900 : st 900 = (S3.mk ckg9.1 ckre9.1 ckrd9.1) := by
-  have h := st_add 100 800
-  rw [st_800] at h
-  exact h.trans step_800
-
-set_option maxRecDepth 1000000 in
-lemma ok_800 : chunkokg 100 800 (S3.mk ckg8.1 ckre8.1 ckrd8.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg10 : {n : ℕ // n = (iter3 100 900 (S3.mk ckg9.1 ckre9.1 ckrd9.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre10 : {n : ℕ // n = (iter3 100 900 (S3.mk ckg9.1 ckre9.1 ckrd9.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd10 : {n : ℕ // n = (iter3 100 900 (S3.mk ckg9.1 ckre9.1 ckrd9.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_900 : iter3 100 900 (S3.mk ckg9.1 ckre9.1 ckrd9.1) = (S3.mk ckg10.1 ckre10.1 ckrd10.1) :=
-  S3_mk_eq (iter3 100 900 (S3.mk ckg9.1 ckre9.1 ckrd9.1)) _ _ _ ckg10.2 ckre10.2 ckrd10.2
-
-lemma st_1000 : st 1000 = (S3.mk ckg10.1 ckre10.1 ckrd10.1) := by
-  have h := st_add 100 900
-  rw [st_900] at h
-  exact h.trans step_900
-
-set_option maxRecDepth 1000000 in
-lemma ok_900 : chunkokg 100 900 (S3.mk ckg9.1 ckre9.1 ckrd9.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg11 : {n : ℕ // n = (iter3 100 1000 (S3.mk ckg10.1 ckre10.1 ckrd10.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre11 : {n : ℕ // n = (iter3 100 1000 (S3.mk ckg10.1 ckre10.1 ckrd10.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd11 : {n : ℕ // n = (iter3 100 1000 (S3.mk ckg10.1 ckre10.1 ckrd10.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_1000 : iter3 100 1000 (S3.mk ckg10.1 ckre10.1 ckrd10.1) = (S3.mk ckg11.1 ckre11.1 ckrd11.1) :=
-  S3_mk_eq (iter3 100 1000 (S3.mk ckg10.1 ckre10.1 ckrd10.1)) _ _ _ ckg11.2 ckre11.2 ckrd11.2
-
-lemma st_1100 : st 1100 = (S3.mk ckg11.1 ckre11.1 ckrd11.1) := by
-  have h := st_add 100 1000
-  rw [st_1000] at h
-  exact h.trans step_1000
-
-set_option maxRecDepth 1000000 in
-lemma ok_1000 : chunkokg 100 1000 (S3.mk ckg10.1 ckre10.1 ckrd10.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg12 : {n : ℕ // n = (iter3 100 1100 (S3.mk ckg11.1 ckre11.1 ckrd11.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre12 : {n : ℕ // n = (iter3 100 1100 (S3.mk ckg11.1 ckre11.1 ckrd11.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd12 : {n : ℕ // n = (iter3 100 1100 (S3.mk ckg11.1 ckre11.1 ckrd11.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_1100 : iter3 100 1100 (S3.mk ckg11.1 ckre11.1 ckrd11.1) = (S3.mk ckg12.1 ckre12.1 ckrd12.1) :=
-  S3_mk_eq (iter3 100 1100 (S3.mk ckg11.1 ckre11.1 ckrd11.1)) _ _ _ ckg12.2 ckre12.2 ckrd12.2
-
-lemma st_1200 : st 1200 = (S3.mk ckg12.1 ckre12.1 ckrd12.1) := by
-  have h := st_add 100 1100
-  rw [st_1100] at h
-  exact h.trans step_1100
-
-set_option maxRecDepth 1000000 in
-lemma ok_1100 : chunkokg 100 1100 (S3.mk ckg11.1 ckre11.1 ckrd11.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg13 : {n : ℕ // n = (iter3 100 1200 (S3.mk ckg12.1 ckre12.1 ckrd12.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre13 : {n : ℕ // n = (iter3 100 1200 (S3.mk ckg12.1 ckre12.1 ckrd12.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd13 : {n : ℕ // n = (iter3 100 1200 (S3.mk ckg12.1 ckre12.1 ckrd12.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_1200 : iter3 100 1200 (S3.mk ckg12.1 ckre12.1 ckrd12.1) = (S3.mk ckg13.1 ckre13.1 ckrd13.1) :=
-  S3_mk_eq (iter3 100 1200 (S3.mk ckg12.1 ckre12.1 ckrd12.1)) _ _ _ ckg13.2 ckre13.2 ckrd13.2
-
-lemma st_1300 : st 1300 = (S3.mk ckg13.1 ckre13.1 ckrd13.1) := by
-  have h := st_add 100 1200
-  rw [st_1200] at h
-  exact h.trans step_1200
-
-set_option maxRecDepth 1000000 in
-lemma ok_1200 : chunkokg 100 1200 (S3.mk ckg12.1 ckre12.1 ckrd12.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg14 : {n : ℕ // n = (iter3 100 1300 (S3.mk ckg13.1 ckre13.1 ckrd13.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre14 : {n : ℕ // n = (iter3 100 1300 (S3.mk ckg13.1 ckre13.1 ckrd13.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd14 : {n : ℕ // n = (iter3 100 1300 (S3.mk ckg13.1 ckre13.1 ckrd13.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_1300 : iter3 100 1300 (S3.mk ckg13.1 ckre13.1 ckrd13.1) = (S3.mk ckg14.1 ckre14.1 ckrd14.1) :=
-  S3_mk_eq (iter3 100 1300 (S3.mk ckg13.1 ckre13.1 ckrd13.1)) _ _ _ ckg14.2 ckre14.2 ckrd14.2
-
-lemma st_1400 : st 1400 = (S3.mk ckg14.1 ckre14.1 ckrd14.1) := by
-  have h := st_add 100 1300
-  rw [st_1300] at h
-  exact h.trans step_1300
-
-set_option maxRecDepth 1000000 in
-lemma ok_1300 : chunkokg 100 1300 (S3.mk ckg13.1 ckre13.1 ckrd13.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg15 : {n : ℕ // n = (iter3 100 1400 (S3.mk ckg14.1 ckre14.1 ckrd14.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre15 : {n : ℕ // n = (iter3 100 1400 (S3.mk ckg14.1 ckre14.1 ckrd14.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd15 : {n : ℕ // n = (iter3 100 1400 (S3.mk ckg14.1 ckre14.1 ckrd14.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_1400 : iter3 100 1400 (S3.mk ckg14.1 ckre14.1 ckrd14.1) = (S3.mk ckg15.1 ckre15.1 ckrd15.1) :=
-  S3_mk_eq (iter3 100 1400 (S3.mk ckg14.1 ckre14.1 ckrd14.1)) _ _ _ ckg15.2 ckre15.2 ckrd15.2
-
-lemma st_1500 : st 1500 = (S3.mk ckg15.1 ckre15.1 ckrd15.1) := by
-  have h := st_add 100 1400
-  rw [st_1400] at h
-  exact h.trans step_1400
-
-set_option maxRecDepth 1000000 in
-lemma ok_1400 : chunkokg 100 1400 (S3.mk ckg14.1 ckre14.1 ckrd14.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg16 : {n : ℕ // n = (iter3 100 1500 (S3.mk ckg15.1 ckre15.1 ckrd15.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre16 : {n : ℕ // n = (iter3 100 1500 (S3.mk ckg15.1 ckre15.1 ckrd15.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd16 : {n : ℕ // n = (iter3 100 1500 (S3.mk ckg15.1 ckre15.1 ckrd15.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_1500 : iter3 100 1500 (S3.mk ckg15.1 ckre15.1 ckrd15.1) = (S3.mk ckg16.1 ckre16.1 ckrd16.1) :=
-  S3_mk_eq (iter3 100 1500 (S3.mk ckg15.1 ckre15.1 ckrd15.1)) _ _ _ ckg16.2 ckre16.2 ckrd16.2
-
-lemma st_1600 : st 1600 = (S3.mk ckg16.1 ckre16.1 ckrd16.1) := by
-  have h := st_add 100 1500
-  rw [st_1500] at h
-  exact h.trans step_1500
-
-set_option maxRecDepth 1000000 in
-lemma ok_1500 : chunkokg 100 1500 (S3.mk ckg15.1 ckre15.1 ckrd15.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg17 : {n : ℕ // n = (iter3 100 1600 (S3.mk ckg16.1 ckre16.1 ckrd16.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre17 : {n : ℕ // n = (iter3 100 1600 (S3.mk ckg16.1 ckre16.1 ckrd16.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd17 : {n : ℕ // n = (iter3 100 1600 (S3.mk ckg16.1 ckre16.1 ckrd16.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_1600 : iter3 100 1600 (S3.mk ckg16.1 ckre16.1 ckrd16.1) = (S3.mk ckg17.1 ckre17.1 ckrd17.1) :=
-  S3_mk_eq (iter3 100 1600 (S3.mk ckg16.1 ckre16.1 ckrd16.1)) _ _ _ ckg17.2 ckre17.2 ckrd17.2
-
-lemma st_1700 : st 1700 = (S3.mk ckg17.1 ckre17.1 ckrd17.1) := by
-  have h := st_add 100 1600
-  rw [st_1600] at h
-  exact h.trans step_1600
-
-set_option maxRecDepth 1000000 in
-lemma ok_1600 : chunkokg 100 1600 (S3.mk ckg16.1 ckre16.1 ckrd16.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg18 : {n : ℕ // n = (iter3 100 1700 (S3.mk ckg17.1 ckre17.1 ckrd17.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre18 : {n : ℕ // n = (iter3 100 1700 (S3.mk ckg17.1 ckre17.1 ckrd17.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd18 : {n : ℕ // n = (iter3 100 1700 (S3.mk ckg17.1 ckre17.1 ckrd17.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_1700 : iter3 100 1700 (S3.mk ckg17.1 ckre17.1 ckrd17.1) = (S3.mk ckg18.1 ckre18.1 ckrd18.1) :=
-  S3_mk_eq (iter3 100 1700 (S3.mk ckg17.1 ckre17.1 ckrd17.1)) _ _ _ ckg18.2 ckre18.2 ckrd18.2
-
-lemma st_1800 : st 1800 = (S3.mk ckg18.1 ckre18.1 ckrd18.1) := by
-  have h := st_add 100 1700
-  rw [st_1700] at h
-  exact h.trans step_1700
-
-set_option maxRecDepth 1000000 in
-lemma ok_1700 : chunkokg 100 1700 (S3.mk ckg17.1 ckre17.1 ckrd17.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg19 : {n : ℕ // n = (iter3 100 1800 (S3.mk ckg18.1 ckre18.1 ckrd18.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre19 : {n : ℕ // n = (iter3 100 1800 (S3.mk ckg18.1 ckre18.1 ckrd18.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd19 : {n : ℕ // n = (iter3 100 1800 (S3.mk ckg18.1 ckre18.1 ckrd18.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_1800 : iter3 100 1800 (S3.mk ckg18.1 ckre18.1 ckrd18.1) = (S3.mk ckg19.1 ckre19.1 ckrd19.1) :=
-  S3_mk_eq (iter3 100 1800 (S3.mk ckg18.1 ckre18.1 ckrd18.1)) _ _ _ ckg19.2 ckre19.2 ckrd19.2
-
-lemma st_1900 : st 1900 = (S3.mk ckg19.1 ckre19.1 ckrd19.1) := by
-  have h := st_add 100 1800
-  rw [st_1800] at h
-  exact h.trans step_1800
-
-set_option maxRecDepth 1000000 in
-lemma ok_1800 : chunkokg 100 1800 (S3.mk ckg18.1 ckre18.1 ckrd18.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg20 : {n : ℕ // n = (iter3 100 1900 (S3.mk ckg19.1 ckre19.1 ckrd19.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre20 : {n : ℕ // n = (iter3 100 1900 (S3.mk ckg19.1 ckre19.1 ckrd19.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd20 : {n : ℕ // n = (iter3 100 1900 (S3.mk ckg19.1 ckre19.1 ckrd19.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_1900 : iter3 100 1900 (S3.mk ckg19.1 ckre19.1 ckrd19.1) = (S3.mk ckg20.1 ckre20.1 ckrd20.1) :=
-  S3_mk_eq (iter3 100 1900 (S3.mk ckg19.1 ckre19.1 ckrd19.1)) _ _ _ ckg20.2 ckre20.2 ckrd20.2
-
-lemma st_2000 : st 2000 = (S3.mk ckg20.1 ckre20.1 ckrd20.1) := by
-  have h := st_add 100 1900
-  rw [st_1900] at h
-  exact h.trans step_1900
-
-set_option maxRecDepth 1000000 in
-lemma ok_1900 : chunkokg 100 1900 (S3.mk ckg19.1 ckre19.1 ckrd19.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg21 : {n : ℕ // n = (iter3 100 2000 (S3.mk ckg20.1 ckre20.1 ckrd20.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre21 : {n : ℕ // n = (iter3 100 2000 (S3.mk ckg20.1 ckre20.1 ckrd20.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd21 : {n : ℕ // n = (iter3 100 2000 (S3.mk ckg20.1 ckre20.1 ckrd20.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_2000 : iter3 100 2000 (S3.mk ckg20.1 ckre20.1 ckrd20.1) = (S3.mk ckg21.1 ckre21.1 ckrd21.1) :=
-  S3_mk_eq (iter3 100 2000 (S3.mk ckg20.1 ckre20.1 ckrd20.1)) _ _ _ ckg21.2 ckre21.2 ckrd21.2
-
-lemma st_2100 : st 2100 = (S3.mk ckg21.1 ckre21.1 ckrd21.1) := by
-  have h := st_add 100 2000
-  rw [st_2000] at h
-  exact h.trans step_2000
-
-set_option maxRecDepth 1000000 in
-lemma ok_2000 : chunkokg 100 2000 (S3.mk ckg20.1 ckre20.1 ckrd20.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg22 : {n : ℕ // n = (iter3 100 2100 (S3.mk ckg21.1 ckre21.1 ckrd21.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre22 : {n : ℕ // n = (iter3 100 2100 (S3.mk ckg21.1 ckre21.1 ckrd21.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd22 : {n : ℕ // n = (iter3 100 2100 (S3.mk ckg21.1 ckre21.1 ckrd21.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_2100 : iter3 100 2100 (S3.mk ckg21.1 ckre21.1 ckrd21.1) = (S3.mk ckg22.1 ckre22.1 ckrd22.1) :=
-  S3_mk_eq (iter3 100 2100 (S3.mk ckg21.1 ckre21.1 ckrd21.1)) _ _ _ ckg22.2 ckre22.2 ckrd22.2
-
-lemma st_2200 : st 2200 = (S3.mk ckg22.1 ckre22.1 ckrd22.1) := by
-  have h := st_add 100 2100
-  rw [st_2100] at h
-  exact h.trans step_2100
-
-set_option maxRecDepth 1000000 in
-lemma ok_2100 : chunkokg 100 2100 (S3.mk ckg21.1 ckre21.1 ckrd21.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg23 : {n : ℕ // n = (iter3 100 2200 (S3.mk ckg22.1 ckre22.1 ckrd22.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre23 : {n : ℕ // n = (iter3 100 2200 (S3.mk ckg22.1 ckre22.1 ckrd22.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd23 : {n : ℕ // n = (iter3 100 2200 (S3.mk ckg22.1 ckre22.1 ckrd22.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_2200 : iter3 100 2200 (S3.mk ckg22.1 ckre22.1 ckrd22.1) = (S3.mk ckg23.1 ckre23.1 ckrd23.1) :=
-  S3_mk_eq (iter3 100 2200 (S3.mk ckg22.1 ckre22.1 ckrd22.1)) _ _ _ ckg23.2 ckre23.2 ckrd23.2
-
-lemma st_2300 : st 2300 = (S3.mk ckg23.1 ckre23.1 ckrd23.1) := by
-  have h := st_add 100 2200
-  rw [st_2200] at h
-  exact h.trans step_2200
-
-set_option maxRecDepth 1000000 in
-lemma ok_2200 : chunkokg 100 2200 (S3.mk ckg22.1 ckre22.1 ckrd22.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg24 : {n : ℕ // n = (iter3 100 2300 (S3.mk ckg23.1 ckre23.1 ckrd23.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre24 : {n : ℕ // n = (iter3 100 2300 (S3.mk ckg23.1 ckre23.1 ckrd23.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd24 : {n : ℕ // n = (iter3 100 2300 (S3.mk ckg23.1 ckre23.1 ckrd23.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_2300 : iter3 100 2300 (S3.mk ckg23.1 ckre23.1 ckrd23.1) = (S3.mk ckg24.1 ckre24.1 ckrd24.1) :=
-  S3_mk_eq (iter3 100 2300 (S3.mk ckg23.1 ckre23.1 ckrd23.1)) _ _ _ ckg24.2 ckre24.2 ckrd24.2
-
-lemma st_2400 : st 2400 = (S3.mk ckg24.1 ckre24.1 ckrd24.1) := by
-  have h := st_add 100 2300
-  rw [st_2300] at h
-  exact h.trans step_2300
-
-set_option maxRecDepth 1000000 in
-lemma ok_2300 : chunkokg 100 2300 (S3.mk ckg23.1 ckre23.1 ckrd23.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg25 : {n : ℕ // n = (iter3 100 2400 (S3.mk ckg24.1 ckre24.1 ckrd24.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre25 : {n : ℕ // n = (iter3 100 2400 (S3.mk ckg24.1 ckre24.1 ckrd24.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd25 : {n : ℕ // n = (iter3 100 2400 (S3.mk ckg24.1 ckre24.1 ckrd24.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_2400 : iter3 100 2400 (S3.mk ckg24.1 ckre24.1 ckrd24.1) = (S3.mk ckg25.1 ckre25.1 ckrd25.1) :=
-  S3_mk_eq (iter3 100 2400 (S3.mk ckg24.1 ckre24.1 ckrd24.1)) _ _ _ ckg25.2 ckre25.2 ckrd25.2
-
-lemma st_2500 : st 2500 = (S3.mk ckg25.1 ckre25.1 ckrd25.1) := by
-  have h := st_add 100 2400
-  rw [st_2400] at h
-  exact h.trans step_2400
-
-set_option maxRecDepth 1000000 in
-lemma ok_2400 : chunkokg 100 2400 (S3.mk ckg24.1 ckre24.1 ckrd24.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg26 : {n : ℕ // n = (iter3 100 2500 (S3.mk ckg25.1 ckre25.1 ckrd25.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre26 : {n : ℕ // n = (iter3 100 2500 (S3.mk ckg25.1 ckre25.1 ckrd25.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd26 : {n : ℕ // n = (iter3 100 2500 (S3.mk ckg25.1 ckre25.1 ckrd25.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_2500 : iter3 100 2500 (S3.mk ckg25.1 ckre25.1 ckrd25.1) = (S3.mk ckg26.1 ckre26.1 ckrd26.1) :=
-  S3_mk_eq (iter3 100 2500 (S3.mk ckg25.1 ckre25.1 ckrd25.1)) _ _ _ ckg26.2 ckre26.2 ckrd26.2
-
-lemma st_2600 : st 2600 = (S3.mk ckg26.1 ckre26.1 ckrd26.1) := by
-  have h := st_add 100 2500
-  rw [st_2500] at h
-  exact h.trans step_2500
-
-set_option maxRecDepth 1000000 in
-lemma ok_2500 : chunkokg 100 2500 (S3.mk ckg25.1 ckre25.1 ckrd25.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg27 : {n : ℕ // n = (iter3 100 2600 (S3.mk ckg26.1 ckre26.1 ckrd26.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre27 : {n : ℕ // n = (iter3 100 2600 (S3.mk ckg26.1 ckre26.1 ckrd26.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd27 : {n : ℕ // n = (iter3 100 2600 (S3.mk ckg26.1 ckre26.1 ckrd26.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_2600 : iter3 100 2600 (S3.mk ckg26.1 ckre26.1 ckrd26.1) = (S3.mk ckg27.1 ckre27.1 ckrd27.1) :=
-  S3_mk_eq (iter3 100 2600 (S3.mk ckg26.1 ckre26.1 ckrd26.1)) _ _ _ ckg27.2 ckre27.2 ckrd27.2
-
-lemma st_2700 : st 2700 = (S3.mk ckg27.1 ckre27.1 ckrd27.1) := by
-  have h := st_add 100 2600
-  rw [st_2600] at h
-  exact h.trans step_2600
-
-set_option maxRecDepth 1000000 in
-lemma ok_2600 : chunkokg 100 2600 (S3.mk ckg26.1 ckre26.1 ckrd26.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg28 : {n : ℕ // n = (iter3 100 2700 (S3.mk ckg27.1 ckre27.1 ckrd27.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre28 : {n : ℕ // n = (iter3 100 2700 (S3.mk ckg27.1 ckre27.1 ckrd27.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd28 : {n : ℕ // n = (iter3 100 2700 (S3.mk ckg27.1 ckre27.1 ckrd27.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_2700 : iter3 100 2700 (S3.mk ckg27.1 ckre27.1 ckrd27.1) = (S3.mk ckg28.1 ckre28.1 ckrd28.1) :=
-  S3_mk_eq (iter3 100 2700 (S3.mk ckg27.1 ckre27.1 ckrd27.1)) _ _ _ ckg28.2 ckre28.2 ckrd28.2
-
-lemma st_2800 : st 2800 = (S3.mk ckg28.1 ckre28.1 ckrd28.1) := by
-  have h := st_add 100 2700
-  rw [st_2700] at h
-  exact h.trans step_2700
-
-set_option maxRecDepth 1000000 in
-lemma ok_2700 : chunkokg 100 2700 (S3.mk ckg27.1 ckre27.1 ckrd27.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg29 : {n : ℕ // n = (iter3 100 2800 (S3.mk ckg28.1 ckre28.1 ckrd28.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre29 : {n : ℕ // n = (iter3 100 2800 (S3.mk ckg28.1 ckre28.1 ckrd28.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd29 : {n : ℕ // n = (iter3 100 2800 (S3.mk ckg28.1 ckre28.1 ckrd28.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_2800 : iter3 100 2800 (S3.mk ckg28.1 ckre28.1 ckrd28.1) = (S3.mk ckg29.1 ckre29.1 ckrd29.1) :=
-  S3_mk_eq (iter3 100 2800 (S3.mk ckg28.1 ckre28.1 ckrd28.1)) _ _ _ ckg29.2 ckre29.2 ckrd29.2
-
-lemma st_2900 : st 2900 = (S3.mk ckg29.1 ckre29.1 ckrd29.1) := by
-  have h := st_add 100 2800
-  rw [st_2800] at h
-  exact h.trans step_2800
-
-set_option maxRecDepth 1000000 in
-lemma ok_2800 : chunkokg 100 2800 (S3.mk ckg28.1 ckre28.1 ckrd28.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg30 : {n : ℕ // n = (iter3 100 2900 (S3.mk ckg29.1 ckre29.1 ckrd29.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre30 : {n : ℕ // n = (iter3 100 2900 (S3.mk ckg29.1 ckre29.1 ckrd29.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd30 : {n : ℕ // n = (iter3 100 2900 (S3.mk ckg29.1 ckre29.1 ckrd29.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_2900 : iter3 100 2900 (S3.mk ckg29.1 ckre29.1 ckrd29.1) = (S3.mk ckg30.1 ckre30.1 ckrd30.1) :=
-  S3_mk_eq (iter3 100 2900 (S3.mk ckg29.1 ckre29.1 ckrd29.1)) _ _ _ ckg30.2 ckre30.2 ckrd30.2
-
-lemma st_3000 : st 3000 = (S3.mk ckg30.1 ckre30.1 ckrd30.1) := by
-  have h := st_add 100 2900
-  rw [st_2900] at h
-  exact h.trans step_2900
-
-set_option maxRecDepth 1000000 in
-lemma ok_2900 : chunkokg 100 2900 (S3.mk ckg29.1 ckre29.1 ckrd29.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg31 : {n : ℕ // n = (iter3 100 3000 (S3.mk ckg30.1 ckre30.1 ckrd30.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre31 : {n : ℕ // n = (iter3 100 3000 (S3.mk ckg30.1 ckre30.1 ckrd30.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd31 : {n : ℕ // n = (iter3 100 3000 (S3.mk ckg30.1 ckre30.1 ckrd30.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_3000 : iter3 100 3000 (S3.mk ckg30.1 ckre30.1 ckrd30.1) = (S3.mk ckg31.1 ckre31.1 ckrd31.1) :=
-  S3_mk_eq (iter3 100 3000 (S3.mk ckg30.1 ckre30.1 ckrd30.1)) _ _ _ ckg31.2 ckre31.2 ckrd31.2
-
-lemma st_3100 : st 3100 = (S3.mk ckg31.1 ckre31.1 ckrd31.1) := by
-  have h := st_add 100 3000
-  rw [st_3000] at h
-  exact h.trans step_3000
-
-set_option maxRecDepth 1000000 in
-lemma ok_3000 : chunkokg 100 3000 (S3.mk ckg30.1 ckre30.1 ckrd30.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg32 : {n : ℕ // n = (iter3 100 3100 (S3.mk ckg31.1 ckre31.1 ckrd31.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre32 : {n : ℕ // n = (iter3 100 3100 (S3.mk ckg31.1 ckre31.1 ckrd31.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd32 : {n : ℕ // n = (iter3 100 3100 (S3.mk ckg31.1 ckre31.1 ckrd31.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_3100 : iter3 100 3100 (S3.mk ckg31.1 ckre31.1 ckrd31.1) = (S3.mk ckg32.1 ckre32.1 ckrd32.1) :=
-  S3_mk_eq (iter3 100 3100 (S3.mk ckg31.1 ckre31.1 ckrd31.1)) _ _ _ ckg32.2 ckre32.2 ckrd32.2
-
-lemma st_3200 : st 3200 = (S3.mk ckg32.1 ckre32.1 ckrd32.1) := by
-  have h := st_add 100 3100
-  rw [st_3100] at h
-  exact h.trans step_3100
-
-set_option maxRecDepth 1000000 in
-lemma ok_3100 : chunkokg 100 3100 (S3.mk ckg31.1 ckre31.1 ckrd31.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg33 : {n : ℕ // n = (iter3 100 3200 (S3.mk ckg32.1 ckre32.1 ckrd32.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre33 : {n : ℕ // n = (iter3 100 3200 (S3.mk ckg32.1 ckre32.1 ckrd32.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd33 : {n : ℕ // n = (iter3 100 3200 (S3.mk ckg32.1 ckre32.1 ckrd32.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_3200 : iter3 100 3200 (S3.mk ckg32.1 ckre32.1 ckrd32.1) = (S3.mk ckg33.1 ckre33.1 ckrd33.1) :=
-  S3_mk_eq (iter3 100 3200 (S3.mk ckg32.1 ckre32.1 ckrd32.1)) _ _ _ ckg33.2 ckre33.2 ckrd33.2
-
-lemma st_3300 : st 3300 = (S3.mk ckg33.1 ckre33.1 ckrd33.1) := by
-  have h := st_add 100 3200
-  rw [st_3200] at h
-  exact h.trans step_3200
-
-set_option maxRecDepth 1000000 in
-lemma ok_3200 : chunkokg 100 3200 (S3.mk ckg32.1 ckre32.1 ckrd32.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg34 : {n : ℕ // n = (iter3 100 3300 (S3.mk ckg33.1 ckre33.1 ckrd33.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre34 : {n : ℕ // n = (iter3 100 3300 (S3.mk ckg33.1 ckre33.1 ckrd33.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd34 : {n : ℕ // n = (iter3 100 3300 (S3.mk ckg33.1 ckre33.1 ckrd33.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_3300 : iter3 100 3300 (S3.mk ckg33.1 ckre33.1 ckrd33.1) = (S3.mk ckg34.1 ckre34.1 ckrd34.1) :=
-  S3_mk_eq (iter3 100 3300 (S3.mk ckg33.1 ckre33.1 ckrd33.1)) _ _ _ ckg34.2 ckre34.2 ckrd34.2
-
-lemma st_3400 : st 3400 = (S3.mk ckg34.1 ckre34.1 ckrd34.1) := by
-  have h := st_add 100 3300
-  rw [st_3300] at h
-  exact h.trans step_3300
-
-set_option maxRecDepth 1000000 in
-lemma ok_3300 : chunkokg 100 3300 (S3.mk ckg33.1 ckre33.1 ckrd33.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg35 : {n : ℕ // n = (iter3 100 3400 (S3.mk ckg34.1 ckre34.1 ckrd34.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre35 : {n : ℕ // n = (iter3 100 3400 (S3.mk ckg34.1 ckre34.1 ckrd34.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd35 : {n : ℕ // n = (iter3 100 3400 (S3.mk ckg34.1 ckre34.1 ckrd34.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_3400 : iter3 100 3400 (S3.mk ckg34.1 ckre34.1 ckrd34.1) = (S3.mk ckg35.1 ckre35.1 ckrd35.1) :=
-  S3_mk_eq (iter3 100 3400 (S3.mk ckg34.1 ckre34.1 ckrd34.1)) _ _ _ ckg35.2 ckre35.2 ckrd35.2
-
-lemma st_3500 : st 3500 = (S3.mk ckg35.1 ckre35.1 ckrd35.1) := by
-  have h := st_add 100 3400
-  rw [st_3400] at h
-  exact h.trans step_3400
-
-set_option maxRecDepth 1000000 in
-lemma ok_3400 : chunkokg 100 3400 (S3.mk ckg34.1 ckre34.1 ckrd34.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg36 : {n : ℕ // n = (iter3 100 3500 (S3.mk ckg35.1 ckre35.1 ckrd35.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre36 : {n : ℕ // n = (iter3 100 3500 (S3.mk ckg35.1 ckre35.1 ckrd35.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd36 : {n : ℕ // n = (iter3 100 3500 (S3.mk ckg35.1 ckre35.1 ckrd35.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_3500 : iter3 100 3500 (S3.mk ckg35.1 ckre35.1 ckrd35.1) = (S3.mk ckg36.1 ckre36.1 ckrd36.1) :=
-  S3_mk_eq (iter3 100 3500 (S3.mk ckg35.1 ckre35.1 ckrd35.1)) _ _ _ ckg36.2 ckre36.2 ckrd36.2
-
-lemma st_3600 : st 3600 = (S3.mk ckg36.1 ckre36.1 ckrd36.1) := by
-  have h := st_add 100 3500
-  rw [st_3500] at h
-  exact h.trans step_3500
-
-set_option maxRecDepth 1000000 in
-lemma ok_3500 : chunkokg 100 3500 (S3.mk ckg35.1 ckre35.1 ckrd35.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckg37 : {n : ℕ // n = (iter3 100 3600 (S3.mk ckg36.1 ckre36.1 ckrd36.1)).g} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckre37 : {n : ℕ // n = (iter3 100 3600 (S3.mk ckg36.1 ckre36.1 ckrd36.1)).re} := ⟨_, by conv => rhs; whnf⟩
-
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 1000000 in
-def ckrd37 : {n : ℕ // n = (iter3 100 3600 (S3.mk ckg36.1 ckre36.1 ckrd36.1)).rd} := ⟨_, by conv => rhs; whnf⟩
-
-lemma step_3600 : iter3 100 3600 (S3.mk ckg36.1 ckre36.1 ckrd36.1) = (S3.mk ckg37.1 ckre37.1 ckrd37.1) :=
-  S3_mk_eq (iter3 100 3600 (S3.mk ckg36.1 ckre36.1 ckrd36.1)) _ _ _ ckg37.2 ckre37.2 ckrd37.2
-
-lemma st_3700 : st 3700 = (S3.mk ckg37.1 ckre37.1 ckrd37.1) := by
-  have h := st_add 100 3600
-  rw [st_3600] at h
-  exact h.trans step_3600
-
-set_option maxRecDepth 1000000 in
-lemma ok_3600 : chunkokg 100 3600 (S3.mk ckg36.1 ckre36.1 ckrd36.1) := by
-  unfold chunkokg
-  decide +kernel
-
-set_option maxRecDepth 1000000 in
-lemma ok_3700 : chunkokg 100 3700 (S3.mk ckg37.1 ckre37.1 ckrd37.1) := by
-  unfold chunkokg
-  decide +kernel
-
-lemma ok_all : ∀ n, 1 ≤ n → n < 3800 → IdsQ n ∧ hok n (G n) = true := by
+def chA (d t : ℕ) (s0 s3 : S3) : Prop :=
+  ∀ j, j < d → (decide (t + j = 0) || idA (iter3 j t s0).g (iter3 j (t + 144) s3).g) = true
+def chB (d t : ℕ) (s0 s1 : S3) : Prop :=
+  ∀ j, j < d → (decide (t + j = 0) || idB (iter3 j t s0).g (iter3 j (t + 48) s1).g) = true
+def chC (d t : ℕ) (s0 s2 : S3) : Prop :=
+  ∀ j, j < d → (decide (t + j = 0) ||
+    (idC (iter3 j t s0).g (iter3 j (t + 96) s2).g && hok (t + j) (iter3 j t s0).g)) = true
+
+lemma chunk_ids3 (d t : ℕ) (s0 s1 s2 s3 : S3) (h0 : st t = s0) (h1 : st (t + 48) = s1) (h2 : st (t + 96) = s2)
+    (h3 : st (t + 144) = s3) (ha : chA d t s0 s3) (hb : chB d t s0 s1) (hc : chC d t s0 s2) :
+    ∀ n, 1 ≤ n → t ≤ n → n < t + d → IdsQ n ∧ hok n (G n) = true := by
+  intro n hn1 hn2 hn3
+  obtain ⟨j, rfl⟩ : ∃ j, n = t + j := ⟨n - t, by omega⟩
+  have hj : j < d := by omega
+  have ha' := ha j hj
+  have hb' := hb j hj
+  have hc' := hc j hj
+  rw [Bool.or_eq_true] at ha' hb' hc'
+  have nz : ¬ (t + j = 0) := by omega
+  have ha2 := ha'.resolve_left (fun h => nz (of_decide_eq_true h))
+  have hb2 := hb'.resolve_left (fun h => nz (of_decide_eq_true h))
+  have hc2 := hc'.resolve_left (fun h => nz (of_decide_eq_true h))
+  rw [Bool.and_eq_true] at hc2
+  have hc3 := hc2.1
+  have hc4 := hc2.2
+  rw [← G_iter t j s0 h0, ← G_iter (t + 144) j s3 h3] at ha2
+  rw [← G_iter t j s0 h0, ← G_iter (t + 48) j s1 h1] at hb2
+  rw [← G_iter t j s0 h0, ← G_iter (t + 96) j s2 h2] at hc3
+  rw [← G_iter t j s0 h0] at hc4
+  refine ⟨IdsQ_of_idok (t + j) ?_, hc4⟩
+  rw [show t + j + 48 = t + 48 + j by omega, show t + j + 96 = t + 96 + j by omega,
+    show t + j + 144 = t + 144 + j by omega]
+  exact idok_of _ _ _ _ ha2 hb2 hc3
+
+set_option maxRecDepth 1000000 in
+def c1 : {s : S3 // s = iter3 16 0 ini} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t1 : st 16 = c1.1 := st_next 16 0 ini st_0 c1.1 c1.2
+set_option maxRecDepth 1000000 in
+def c2 : {s : S3 // s = iter3 16 16 c1.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t2 : st 32 = c2.1 := st_next 16 16 c1.1 t1 c2.1 c2.2
+set_option maxRecDepth 1000000 in
+def c3 : {s : S3 // s = iter3 16 32 c2.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t3 : st 48 = c3.1 := st_next 16 32 c2.1 t2 c3.1 c3.2
+set_option maxRecDepth 1000000 in
+def c4 : {s : S3 // s = iter3 16 48 c3.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t4 : st 64 = c4.1 := st_next 16 48 c3.1 t3 c4.1 c4.2
+set_option maxRecDepth 1000000 in
+def c5 : {s : S3 // s = iter3 16 64 c4.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t5 : st 80 = c5.1 := st_next 16 64 c4.1 t4 c5.1 c5.2
+set_option maxRecDepth 1000000 in
+def c6 : {s : S3 // s = iter3 16 80 c5.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t6 : st 96 = c6.1 := st_next 16 80 c5.1 t5 c6.1 c6.2
+set_option maxRecDepth 1000000 in
+def c7 : {s : S3 // s = iter3 16 96 c6.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t7 : st 112 = c7.1 := st_next 16 96 c6.1 t6 c7.1 c7.2
+set_option maxRecDepth 1000000 in
+def c8 : {s : S3 // s = iter3 16 112 c7.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t8 : st 128 = c8.1 := st_next 16 112 c7.1 t7 c8.1 c8.2
+set_option maxRecDepth 1000000 in
+def c9 : {s : S3 // s = iter3 16 128 c8.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t9 : st 144 = c9.1 := st_next 16 128 c8.1 t8 c9.1 c9.2
+set_option maxRecDepth 1000000 in
+def c10 : {s : S3 // s = iter3 16 144 c9.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t10 : st 160 = c10.1 := st_next 16 144 c9.1 t9 c10.1 c10.2
+set_option maxRecDepth 1000000 in
+def c11 : {s : S3 // s = iter3 16 160 c10.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t11 : st 176 = c11.1 := st_next 16 160 c10.1 t10 c11.1 c11.2
+set_option maxRecDepth 1000000 in
+def c12 : {s : S3 // s = iter3 16 176 c11.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t12 : st 192 = c12.1 := st_next 16 176 c11.1 t11 c12.1 c12.2
+set_option maxRecDepth 1000000 in
+def c13 : {s : S3 // s = iter3 16 192 c12.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t13 : st 208 = c13.1 := st_next 16 192 c12.1 t12 c13.1 c13.2
+set_option maxRecDepth 1000000 in
+def c14 : {s : S3 // s = iter3 16 208 c13.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t14 : st 224 = c14.1 := st_next 16 208 c13.1 t13 c14.1 c14.2
+set_option maxRecDepth 1000000 in
+def c15 : {s : S3 // s = iter3 16 224 c14.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t15 : st 240 = c15.1 := st_next 16 224 c14.1 t14 c15.1 c15.2
+set_option maxRecDepth 1000000 in
+def c16 : {s : S3 // s = iter3 16 240 c15.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t16 : st 256 = c16.1 := st_next 16 240 c15.1 t15 c16.1 c16.2
+set_option maxRecDepth 1000000 in
+def c17 : {s : S3 // s = iter3 16 256 c16.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t17 : st 272 = c17.1 := st_next 16 256 c16.1 t16 c17.1 c17.2
+set_option maxRecDepth 1000000 in
+def c18 : {s : S3 // s = iter3 16 272 c17.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t18 : st 288 = c18.1 := st_next 16 272 c17.1 t17 c18.1 c18.2
+set_option maxRecDepth 1000000 in
+def c19 : {s : S3 // s = iter3 16 288 c18.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t19 : st 304 = c19.1 := st_next 16 288 c18.1 t18 c19.1 c19.2
+set_option maxRecDepth 1000000 in
+def c20 : {s : S3 // s = iter3 16 304 c19.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t20 : st 320 = c20.1 := st_next 16 304 c19.1 t19 c20.1 c20.2
+set_option maxRecDepth 1000000 in
+def c21 : {s : S3 // s = iter3 16 320 c20.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t21 : st 336 = c21.1 := st_next 16 320 c20.1 t20 c21.1 c21.2
+set_option maxRecDepth 1000000 in
+def c22 : {s : S3 // s = iter3 16 336 c21.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t22 : st 352 = c22.1 := st_next 16 336 c21.1 t21 c22.1 c22.2
+set_option maxRecDepth 1000000 in
+def c23 : {s : S3 // s = iter3 16 352 c22.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t23 : st 368 = c23.1 := st_next 16 352 c22.1 t22 c23.1 c23.2
+set_option maxRecDepth 1000000 in
+def c24 : {s : S3 // s = iter3 16 368 c23.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t24 : st 384 = c24.1 := st_next 16 368 c23.1 t23 c24.1 c24.2
+set_option maxRecDepth 1000000 in
+def c25 : {s : S3 // s = iter3 16 384 c24.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t25 : st 400 = c25.1 := st_next 16 384 c24.1 t24 c25.1 c25.2
+set_option maxRecDepth 1000000 in
+def c26 : {s : S3 // s = iter3 16 400 c25.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t26 : st 416 = c26.1 := st_next 16 400 c25.1 t25 c26.1 c26.2
+set_option maxRecDepth 1000000 in
+def c27 : {s : S3 // s = iter3 16 416 c26.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t27 : st 432 = c27.1 := st_next 16 416 c26.1 t26 c27.1 c27.2
+set_option maxRecDepth 1000000 in
+def c28 : {s : S3 // s = iter3 16 432 c27.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t28 : st 448 = c28.1 := st_next 16 432 c27.1 t27 c28.1 c28.2
+set_option maxRecDepth 1000000 in
+def c29 : {s : S3 // s = iter3 16 448 c28.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t29 : st 464 = c29.1 := st_next 16 448 c28.1 t28 c29.1 c29.2
+set_option maxRecDepth 1000000 in
+def c30 : {s : S3 // s = iter3 16 464 c29.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t30 : st 480 = c30.1 := st_next 16 464 c29.1 t29 c30.1 c30.2
+set_option maxRecDepth 1000000 in
+def c31 : {s : S3 // s = iter3 16 480 c30.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t31 : st 496 = c31.1 := st_next 16 480 c30.1 t30 c31.1 c31.2
+set_option maxRecDepth 1000000 in
+def c32 : {s : S3 // s = iter3 16 496 c31.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t32 : st 512 = c32.1 := st_next 16 496 c31.1 t31 c32.1 c32.2
+set_option maxRecDepth 1000000 in
+def c33 : {s : S3 // s = iter3 16 512 c32.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t33 : st 528 = c33.1 := st_next 16 512 c32.1 t32 c33.1 c33.2
+set_option maxRecDepth 1000000 in
+def c34 : {s : S3 // s = iter3 16 528 c33.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t34 : st 544 = c34.1 := st_next 16 528 c33.1 t33 c34.1 c34.2
+set_option maxRecDepth 1000000 in
+def c35 : {s : S3 // s = iter3 16 544 c34.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t35 : st 560 = c35.1 := st_next 16 544 c34.1 t34 c35.1 c35.2
+set_option maxRecDepth 1000000 in
+def c36 : {s : S3 // s = iter3 16 560 c35.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t36 : st 576 = c36.1 := st_next 16 560 c35.1 t35 c36.1 c36.2
+set_option maxRecDepth 1000000 in
+def c37 : {s : S3 // s = iter3 16 576 c36.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t37 : st 592 = c37.1 := st_next 16 576 c36.1 t36 c37.1 c37.2
+set_option maxRecDepth 1000000 in
+def c38 : {s : S3 // s = iter3 16 592 c37.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t38 : st 608 = c38.1 := st_next 16 592 c37.1 t37 c38.1 c38.2
+set_option maxRecDepth 1000000 in
+def c39 : {s : S3 // s = iter3 16 608 c38.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t39 : st 624 = c39.1 := st_next 16 608 c38.1 t38 c39.1 c39.2
+set_option maxRecDepth 1000000 in
+def c40 : {s : S3 // s = iter3 16 624 c39.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t40 : st 640 = c40.1 := st_next 16 624 c39.1 t39 c40.1 c40.2
+set_option maxRecDepth 1000000 in
+def c41 : {s : S3 // s = iter3 16 640 c40.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t41 : st 656 = c41.1 := st_next 16 640 c40.1 t40 c41.1 c41.2
+set_option maxRecDepth 1000000 in
+def c42 : {s : S3 // s = iter3 16 656 c41.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t42 : st 672 = c42.1 := st_next 16 656 c41.1 t41 c42.1 c42.2
+set_option maxRecDepth 1000000 in
+def c43 : {s : S3 // s = iter3 16 672 c42.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t43 : st 688 = c43.1 := st_next 16 672 c42.1 t42 c43.1 c43.2
+set_option maxRecDepth 1000000 in
+def c44 : {s : S3 // s = iter3 16 688 c43.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t44 : st 704 = c44.1 := st_next 16 688 c43.1 t43 c44.1 c44.2
+set_option maxRecDepth 1000000 in
+def c45 : {s : S3 // s = iter3 16 704 c44.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t45 : st 720 = c45.1 := st_next 16 704 c44.1 t44 c45.1 c45.2
+set_option maxRecDepth 1000000 in
+def c46 : {s : S3 // s = iter3 16 720 c45.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t46 : st 736 = c46.1 := st_next 16 720 c45.1 t45 c46.1 c46.2
+set_option maxRecDepth 1000000 in
+def c47 : {s : S3 // s = iter3 16 736 c46.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t47 : st 752 = c47.1 := st_next 16 736 c46.1 t46 c47.1 c47.2
+set_option maxRecDepth 1000000 in
+def c48 : {s : S3 // s = iter3 16 752 c47.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t48 : st 768 = c48.1 := st_next 16 752 c47.1 t47 c48.1 c48.2
+set_option maxRecDepth 1000000 in
+def c49 : {s : S3 // s = iter3 16 768 c48.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t49 : st 784 = c49.1 := st_next 16 768 c48.1 t48 c49.1 c49.2
+set_option maxRecDepth 1000000 in
+def c50 : {s : S3 // s = iter3 16 784 c49.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t50 : st 800 = c50.1 := st_next 16 784 c49.1 t49 c50.1 c50.2
+set_option maxRecDepth 1000000 in
+def c51 : {s : S3 // s = iter3 16 800 c50.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t51 : st 816 = c51.1 := st_next 16 800 c50.1 t50 c51.1 c51.2
+set_option maxRecDepth 1000000 in
+def c52 : {s : S3 // s = iter3 16 816 c51.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t52 : st 832 = c52.1 := st_next 16 816 c51.1 t51 c52.1 c52.2
+set_option maxRecDepth 1000000 in
+def c53 : {s : S3 // s = iter3 16 832 c52.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t53 : st 848 = c53.1 := st_next 16 832 c52.1 t52 c53.1 c53.2
+set_option maxRecDepth 1000000 in
+def c54 : {s : S3 // s = iter3 16 848 c53.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t54 : st 864 = c54.1 := st_next 16 848 c53.1 t53 c54.1 c54.2
+set_option maxRecDepth 1000000 in
+def c55 : {s : S3 // s = iter3 16 864 c54.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t55 : st 880 = c55.1 := st_next 16 864 c54.1 t54 c55.1 c55.2
+set_option maxRecDepth 1000000 in
+def c56 : {s : S3 // s = iter3 16 880 c55.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t56 : st 896 = c56.1 := st_next 16 880 c55.1 t55 c56.1 c56.2
+set_option maxRecDepth 1000000 in
+def c57 : {s : S3 // s = iter3 16 896 c56.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t57 : st 912 = c57.1 := st_next 16 896 c56.1 t56 c57.1 c57.2
+set_option maxRecDepth 1000000 in
+def c58 : {s : S3 // s = iter3 16 912 c57.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t58 : st 928 = c58.1 := st_next 16 912 c57.1 t57 c58.1 c58.2
+set_option maxRecDepth 1000000 in
+def c59 : {s : S3 // s = iter3 16 928 c58.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t59 : st 944 = c59.1 := st_next 16 928 c58.1 t58 c59.1 c59.2
+set_option maxRecDepth 1000000 in
+def c60 : {s : S3 // s = iter3 16 944 c59.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t60 : st 960 = c60.1 := st_next 16 944 c59.1 t59 c60.1 c60.2
+set_option maxRecDepth 1000000 in
+def c61 : {s : S3 // s = iter3 16 960 c60.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t61 : st 976 = c61.1 := st_next 16 960 c60.1 t60 c61.1 c61.2
+set_option maxRecDepth 1000000 in
+def c62 : {s : S3 // s = iter3 16 976 c61.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t62 : st 992 = c62.1 := st_next 16 976 c61.1 t61 c62.1 c62.2
+set_option maxRecDepth 1000000 in
+def c63 : {s : S3 // s = iter3 16 992 c62.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t63 : st 1008 = c63.1 := st_next 16 992 c62.1 t62 c63.1 c63.2
+set_option maxRecDepth 1000000 in
+def c64 : {s : S3 // s = iter3 16 1008 c63.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t64 : st 1024 = c64.1 := st_next 16 1008 c63.1 t63 c64.1 c64.2
+set_option maxRecDepth 1000000 in
+def c65 : {s : S3 // s = iter3 16 1024 c64.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t65 : st 1040 = c65.1 := st_next 16 1024 c64.1 t64 c65.1 c65.2
+set_option maxRecDepth 1000000 in
+def c66 : {s : S3 // s = iter3 16 1040 c65.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t66 : st 1056 = c66.1 := st_next 16 1040 c65.1 t65 c66.1 c66.2
+set_option maxRecDepth 1000000 in
+def c67 : {s : S3 // s = iter3 16 1056 c66.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t67 : st 1072 = c67.1 := st_next 16 1056 c66.1 t66 c67.1 c67.2
+set_option maxRecDepth 1000000 in
+def c68 : {s : S3 // s = iter3 16 1072 c67.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t68 : st 1088 = c68.1 := st_next 16 1072 c67.1 t67 c68.1 c68.2
+set_option maxRecDepth 1000000 in
+def c69 : {s : S3 // s = iter3 16 1088 c68.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t69 : st 1104 = c69.1 := st_next 16 1088 c68.1 t68 c69.1 c69.2
+set_option maxRecDepth 1000000 in
+def c70 : {s : S3 // s = iter3 16 1104 c69.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t70 : st 1120 = c70.1 := st_next 16 1104 c69.1 t69 c70.1 c70.2
+set_option maxRecDepth 1000000 in
+def c71 : {s : S3 // s = iter3 16 1120 c70.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t71 : st 1136 = c71.1 := st_next 16 1120 c70.1 t70 c71.1 c71.2
+set_option maxRecDepth 1000000 in
+def c72 : {s : S3 // s = iter3 16 1136 c71.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t72 : st 1152 = c72.1 := st_next 16 1136 c71.1 t71 c72.1 c72.2
+set_option maxRecDepth 1000000 in
+def c73 : {s : S3 // s = iter3 16 1152 c72.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t73 : st 1168 = c73.1 := st_next 16 1152 c72.1 t72 c73.1 c73.2
+set_option maxRecDepth 1000000 in
+def c74 : {s : S3 // s = iter3 16 1168 c73.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t74 : st 1184 = c74.1 := st_next 16 1168 c73.1 t73 c74.1 c74.2
+set_option maxRecDepth 1000000 in
+def c75 : {s : S3 // s = iter3 16 1184 c74.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t75 : st 1200 = c75.1 := st_next 16 1184 c74.1 t74 c75.1 c75.2
+set_option maxRecDepth 1000000 in
+def c76 : {s : S3 // s = iter3 16 1200 c75.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t76 : st 1216 = c76.1 := st_next 16 1200 c75.1 t75 c76.1 c76.2
+set_option maxRecDepth 1000000 in
+def c77 : {s : S3 // s = iter3 16 1216 c76.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t77 : st 1232 = c77.1 := st_next 16 1216 c76.1 t76 c77.1 c77.2
+set_option maxRecDepth 1000000 in
+def c78 : {s : S3 // s = iter3 16 1232 c77.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t78 : st 1248 = c78.1 := st_next 16 1232 c77.1 t77 c78.1 c78.2
+set_option maxRecDepth 1000000 in
+def c79 : {s : S3 // s = iter3 16 1248 c78.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t79 : st 1264 = c79.1 := st_next 16 1248 c78.1 t78 c79.1 c79.2
+set_option maxRecDepth 1000000 in
+def c80 : {s : S3 // s = iter3 16 1264 c79.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t80 : st 1280 = c80.1 := st_next 16 1264 c79.1 t79 c80.1 c80.2
+set_option maxRecDepth 1000000 in
+def c81 : {s : S3 // s = iter3 16 1280 c80.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t81 : st 1296 = c81.1 := st_next 16 1280 c80.1 t80 c81.1 c81.2
+set_option maxRecDepth 1000000 in
+def c82 : {s : S3 // s = iter3 16 1296 c81.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t82 : st 1312 = c82.1 := st_next 16 1296 c81.1 t81 c82.1 c82.2
+set_option maxRecDepth 1000000 in
+def c83 : {s : S3 // s = iter3 16 1312 c82.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t83 : st 1328 = c83.1 := st_next 16 1312 c82.1 t82 c83.1 c83.2
+set_option maxRecDepth 1000000 in
+def c84 : {s : S3 // s = iter3 16 1328 c83.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t84 : st 1344 = c84.1 := st_next 16 1328 c83.1 t83 c84.1 c84.2
+set_option maxRecDepth 1000000 in
+def c85 : {s : S3 // s = iter3 16 1344 c84.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t85 : st 1360 = c85.1 := st_next 16 1344 c84.1 t84 c85.1 c85.2
+set_option maxRecDepth 1000000 in
+def c86 : {s : S3 // s = iter3 16 1360 c85.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t86 : st 1376 = c86.1 := st_next 16 1360 c85.1 t85 c86.1 c86.2
+set_option maxRecDepth 1000000 in
+def c87 : {s : S3 // s = iter3 16 1376 c86.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t87 : st 1392 = c87.1 := st_next 16 1376 c86.1 t86 c87.1 c87.2
+set_option maxRecDepth 1000000 in
+def c88 : {s : S3 // s = iter3 16 1392 c87.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t88 : st 1408 = c88.1 := st_next 16 1392 c87.1 t87 c88.1 c88.2
+set_option maxRecDepth 1000000 in
+def c89 : {s : S3 // s = iter3 16 1408 c88.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t89 : st 1424 = c89.1 := st_next 16 1408 c88.1 t88 c89.1 c89.2
+set_option maxRecDepth 1000000 in
+def c90 : {s : S3 // s = iter3 16 1424 c89.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t90 : st 1440 = c90.1 := st_next 16 1424 c89.1 t89 c90.1 c90.2
+set_option maxRecDepth 1000000 in
+def c91 : {s : S3 // s = iter3 16 1440 c90.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t91 : st 1456 = c91.1 := st_next 16 1440 c90.1 t90 c91.1 c91.2
+set_option maxRecDepth 1000000 in
+def c92 : {s : S3 // s = iter3 16 1456 c91.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t92 : st 1472 = c92.1 := st_next 16 1456 c91.1 t91 c92.1 c92.2
+set_option maxRecDepth 1000000 in
+def c93 : {s : S3 // s = iter3 16 1472 c92.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t93 : st 1488 = c93.1 := st_next 16 1472 c92.1 t92 c93.1 c93.2
+set_option maxRecDepth 1000000 in
+def c94 : {s : S3 // s = iter3 16 1488 c93.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t94 : st 1504 = c94.1 := st_next 16 1488 c93.1 t93 c94.1 c94.2
+set_option maxRecDepth 1000000 in
+def c95 : {s : S3 // s = iter3 16 1504 c94.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t95 : st 1520 = c95.1 := st_next 16 1504 c94.1 t94 c95.1 c95.2
+set_option maxRecDepth 1000000 in
+def c96 : {s : S3 // s = iter3 16 1520 c95.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t96 : st 1536 = c96.1 := st_next 16 1520 c95.1 t95 c96.1 c96.2
+set_option maxRecDepth 1000000 in
+def c97 : {s : S3 // s = iter3 16 1536 c96.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t97 : st 1552 = c97.1 := st_next 16 1536 c96.1 t96 c97.1 c97.2
+set_option maxRecDepth 1000000 in
+def c98 : {s : S3 // s = iter3 16 1552 c97.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t98 : st 1568 = c98.1 := st_next 16 1552 c97.1 t97 c98.1 c98.2
+set_option maxRecDepth 1000000 in
+def c99 : {s : S3 // s = iter3 16 1568 c98.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t99 : st 1584 = c99.1 := st_next 16 1568 c98.1 t98 c99.1 c99.2
+set_option maxRecDepth 1000000 in
+def c100 : {s : S3 // s = iter3 16 1584 c99.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t100 : st 1600 = c100.1 := st_next 16 1584 c99.1 t99 c100.1 c100.2
+set_option maxRecDepth 1000000 in
+def c101 : {s : S3 // s = iter3 16 1600 c100.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t101 : st 1616 = c101.1 := st_next 16 1600 c100.1 t100 c101.1 c101.2
+set_option maxRecDepth 1000000 in
+def c102 : {s : S3 // s = iter3 16 1616 c101.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t102 : st 1632 = c102.1 := st_next 16 1616 c101.1 t101 c102.1 c102.2
+set_option maxRecDepth 1000000 in
+def c103 : {s : S3 // s = iter3 16 1632 c102.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t103 : st 1648 = c103.1 := st_next 16 1632 c102.1 t102 c103.1 c103.2
+set_option maxRecDepth 1000000 in
+def c104 : {s : S3 // s = iter3 16 1648 c103.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t104 : st 1664 = c104.1 := st_next 16 1648 c103.1 t103 c104.1 c104.2
+set_option maxRecDepth 1000000 in
+def c105 : {s : S3 // s = iter3 16 1664 c104.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t105 : st 1680 = c105.1 := st_next 16 1664 c104.1 t104 c105.1 c105.2
+set_option maxRecDepth 1000000 in
+def c106 : {s : S3 // s = iter3 16 1680 c105.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t106 : st 1696 = c106.1 := st_next 16 1680 c105.1 t105 c106.1 c106.2
+set_option maxRecDepth 1000000 in
+def c107 : {s : S3 // s = iter3 16 1696 c106.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t107 : st 1712 = c107.1 := st_next 16 1696 c106.1 t106 c107.1 c107.2
+set_option maxRecDepth 1000000 in
+def c108 : {s : S3 // s = iter3 16 1712 c107.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t108 : st 1728 = c108.1 := st_next 16 1712 c107.1 t107 c108.1 c108.2
+set_option maxRecDepth 1000000 in
+def c109 : {s : S3 // s = iter3 16 1728 c108.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t109 : st 1744 = c109.1 := st_next 16 1728 c108.1 t108 c109.1 c109.2
+set_option maxRecDepth 1000000 in
+def c110 : {s : S3 // s = iter3 16 1744 c109.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t110 : st 1760 = c110.1 := st_next 16 1744 c109.1 t109 c110.1 c110.2
+set_option maxRecDepth 1000000 in
+def c111 : {s : S3 // s = iter3 16 1760 c110.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t111 : st 1776 = c111.1 := st_next 16 1760 c110.1 t110 c111.1 c111.2
+set_option maxRecDepth 1000000 in
+def c112 : {s : S3 // s = iter3 16 1776 c111.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t112 : st 1792 = c112.1 := st_next 16 1776 c111.1 t111 c112.1 c112.2
+set_option maxRecDepth 1000000 in
+def c113 : {s : S3 // s = iter3 16 1792 c112.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t113 : st 1808 = c113.1 := st_next 16 1792 c112.1 t112 c113.1 c113.2
+set_option maxRecDepth 1000000 in
+def c114 : {s : S3 // s = iter3 16 1808 c113.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t114 : st 1824 = c114.1 := st_next 16 1808 c113.1 t113 c114.1 c114.2
+set_option maxRecDepth 1000000 in
+def c115 : {s : S3 // s = iter3 16 1824 c114.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t115 : st 1840 = c115.1 := st_next 16 1824 c114.1 t114 c115.1 c115.2
+set_option maxRecDepth 1000000 in
+def c116 : {s : S3 // s = iter3 16 1840 c115.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t116 : st 1856 = c116.1 := st_next 16 1840 c115.1 t115 c116.1 c116.2
+set_option maxRecDepth 1000000 in
+def c117 : {s : S3 // s = iter3 16 1856 c116.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t117 : st 1872 = c117.1 := st_next 16 1856 c116.1 t116 c117.1 c117.2
+set_option maxRecDepth 1000000 in
+def c118 : {s : S3 // s = iter3 16 1872 c117.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t118 : st 1888 = c118.1 := st_next 16 1872 c117.1 t117 c118.1 c118.2
+set_option maxRecDepth 1000000 in
+def c119 : {s : S3 // s = iter3 16 1888 c118.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t119 : st 1904 = c119.1 := st_next 16 1888 c118.1 t118 c119.1 c119.2
+set_option maxRecDepth 1000000 in
+def c120 : {s : S3 // s = iter3 16 1904 c119.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t120 : st 1920 = c120.1 := st_next 16 1904 c119.1 t119 c120.1 c120.2
+set_option maxRecDepth 1000000 in
+def c121 : {s : S3 // s = iter3 16 1920 c120.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t121 : st 1936 = c121.1 := st_next 16 1920 c120.1 t120 c121.1 c121.2
+set_option maxRecDepth 1000000 in
+def c122 : {s : S3 // s = iter3 16 1936 c121.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t122 : st 1952 = c122.1 := st_next 16 1936 c121.1 t121 c122.1 c122.2
+set_option maxRecDepth 1000000 in
+def c123 : {s : S3 // s = iter3 16 1952 c122.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t123 : st 1968 = c123.1 := st_next 16 1952 c122.1 t122 c123.1 c123.2
+set_option maxRecDepth 1000000 in
+def c124 : {s : S3 // s = iter3 16 1968 c123.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t124 : st 1984 = c124.1 := st_next 16 1968 c123.1 t123 c124.1 c124.2
+set_option maxRecDepth 1000000 in
+def c125 : {s : S3 // s = iter3 16 1984 c124.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t125 : st 2000 = c125.1 := st_next 16 1984 c124.1 t124 c125.1 c125.2
+set_option maxRecDepth 1000000 in
+def c126 : {s : S3 // s = iter3 16 2000 c125.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t126 : st 2016 = c126.1 := st_next 16 2000 c125.1 t125 c126.1 c126.2
+set_option maxRecDepth 1000000 in
+def c127 : {s : S3 // s = iter3 16 2016 c126.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t127 : st 2032 = c127.1 := st_next 16 2016 c126.1 t126 c127.1 c127.2
+set_option maxRecDepth 1000000 in
+def c128 : {s : S3 // s = iter3 16 2032 c127.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t128 : st 2048 = c128.1 := st_next 16 2032 c127.1 t127 c128.1 c128.2
+set_option maxRecDepth 1000000 in
+def c129 : {s : S3 // s = iter3 16 2048 c128.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t129 : st 2064 = c129.1 := st_next 16 2048 c128.1 t128 c129.1 c129.2
+set_option maxRecDepth 1000000 in
+def c130 : {s : S3 // s = iter3 16 2064 c129.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t130 : st 2080 = c130.1 := st_next 16 2064 c129.1 t129 c130.1 c130.2
+set_option maxRecDepth 1000000 in
+def c131 : {s : S3 // s = iter3 16 2080 c130.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t131 : st 2096 = c131.1 := st_next 16 2080 c130.1 t130 c131.1 c131.2
+set_option maxRecDepth 1000000 in
+def c132 : {s : S3 // s = iter3 16 2096 c131.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t132 : st 2112 = c132.1 := st_next 16 2096 c131.1 t131 c132.1 c132.2
+set_option maxRecDepth 1000000 in
+def c133 : {s : S3 // s = iter3 16 2112 c132.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t133 : st 2128 = c133.1 := st_next 16 2112 c132.1 t132 c133.1 c133.2
+set_option maxRecDepth 1000000 in
+def c134 : {s : S3 // s = iter3 16 2128 c133.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t134 : st 2144 = c134.1 := st_next 16 2128 c133.1 t133 c134.1 c134.2
+set_option maxRecDepth 1000000 in
+def c135 : {s : S3 // s = iter3 16 2144 c134.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t135 : st 2160 = c135.1 := st_next 16 2144 c134.1 t134 c135.1 c135.2
+set_option maxRecDepth 1000000 in
+def c136 : {s : S3 // s = iter3 16 2160 c135.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t136 : st 2176 = c136.1 := st_next 16 2160 c135.1 t135 c136.1 c136.2
+set_option maxRecDepth 1000000 in
+def c137 : {s : S3 // s = iter3 16 2176 c136.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t137 : st 2192 = c137.1 := st_next 16 2176 c136.1 t136 c137.1 c137.2
+set_option maxRecDepth 1000000 in
+def c138 : {s : S3 // s = iter3 16 2192 c137.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t138 : st 2208 = c138.1 := st_next 16 2192 c137.1 t137 c138.1 c138.2
+set_option maxRecDepth 1000000 in
+def c139 : {s : S3 // s = iter3 16 2208 c138.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t139 : st 2224 = c139.1 := st_next 16 2208 c138.1 t138 c139.1 c139.2
+set_option maxRecDepth 1000000 in
+def c140 : {s : S3 // s = iter3 16 2224 c139.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t140 : st 2240 = c140.1 := st_next 16 2224 c139.1 t139 c140.1 c140.2
+set_option maxRecDepth 1000000 in
+def c141 : {s : S3 // s = iter3 16 2240 c140.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t141 : st 2256 = c141.1 := st_next 16 2240 c140.1 t140 c141.1 c141.2
+set_option maxRecDepth 1000000 in
+def c142 : {s : S3 // s = iter3 16 2256 c141.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t142 : st 2272 = c142.1 := st_next 16 2256 c141.1 t141 c142.1 c142.2
+set_option maxRecDepth 1000000 in
+def c143 : {s : S3 // s = iter3 16 2272 c142.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t143 : st 2288 = c143.1 := st_next 16 2272 c142.1 t142 c143.1 c143.2
+set_option maxRecDepth 1000000 in
+def c144 : {s : S3 // s = iter3 16 2288 c143.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t144 : st 2304 = c144.1 := st_next 16 2288 c143.1 t143 c144.1 c144.2
+set_option maxRecDepth 1000000 in
+def c145 : {s : S3 // s = iter3 16 2304 c144.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t145 : st 2320 = c145.1 := st_next 16 2304 c144.1 t144 c145.1 c145.2
+set_option maxRecDepth 1000000 in
+def c146 : {s : S3 // s = iter3 16 2320 c145.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t146 : st 2336 = c146.1 := st_next 16 2320 c145.1 t145 c146.1 c146.2
+set_option maxRecDepth 1000000 in
+def c147 : {s : S3 // s = iter3 16 2336 c146.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t147 : st 2352 = c147.1 := st_next 16 2336 c146.1 t146 c147.1 c147.2
+set_option maxRecDepth 1000000 in
+def c148 : {s : S3 // s = iter3 16 2352 c147.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t148 : st 2368 = c148.1 := st_next 16 2352 c147.1 t147 c148.1 c148.2
+set_option maxRecDepth 1000000 in
+def c149 : {s : S3 // s = iter3 16 2368 c148.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t149 : st 2384 = c149.1 := st_next 16 2368 c148.1 t148 c149.1 c149.2
+set_option maxRecDepth 1000000 in
+def c150 : {s : S3 // s = iter3 16 2384 c149.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t150 : st 2400 = c150.1 := st_next 16 2384 c149.1 t149 c150.1 c150.2
+set_option maxRecDepth 1000000 in
+def c151 : {s : S3 // s = iter3 16 2400 c150.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t151 : st 2416 = c151.1 := st_next 16 2400 c150.1 t150 c151.1 c151.2
+set_option maxRecDepth 1000000 in
+def c152 : {s : S3 // s = iter3 16 2416 c151.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t152 : st 2432 = c152.1 := st_next 16 2416 c151.1 t151 c152.1 c152.2
+set_option maxRecDepth 1000000 in
+def c153 : {s : S3 // s = iter3 16 2432 c152.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t153 : st 2448 = c153.1 := st_next 16 2432 c152.1 t152 c153.1 c153.2
+set_option maxRecDepth 1000000 in
+def c154 : {s : S3 // s = iter3 16 2448 c153.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t154 : st 2464 = c154.1 := st_next 16 2448 c153.1 t153 c154.1 c154.2
+set_option maxRecDepth 1000000 in
+def c155 : {s : S3 // s = iter3 16 2464 c154.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t155 : st 2480 = c155.1 := st_next 16 2464 c154.1 t154 c155.1 c155.2
+set_option maxRecDepth 1000000 in
+def c156 : {s : S3 // s = iter3 16 2480 c155.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t156 : st 2496 = c156.1 := st_next 16 2480 c155.1 t155 c156.1 c156.2
+set_option maxRecDepth 1000000 in
+def c157 : {s : S3 // s = iter3 16 2496 c156.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t157 : st 2512 = c157.1 := st_next 16 2496 c156.1 t156 c157.1 c157.2
+set_option maxRecDepth 1000000 in
+def c158 : {s : S3 // s = iter3 16 2512 c157.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t158 : st 2528 = c158.1 := st_next 16 2512 c157.1 t157 c158.1 c158.2
+set_option maxRecDepth 1000000 in
+def c159 : {s : S3 // s = iter3 16 2528 c158.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t159 : st 2544 = c159.1 := st_next 16 2528 c158.1 t158 c159.1 c159.2
+set_option maxRecDepth 1000000 in
+def c160 : {s : S3 // s = iter3 16 2544 c159.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t160 : st 2560 = c160.1 := st_next 16 2544 c159.1 t159 c160.1 c160.2
+set_option maxRecDepth 1000000 in
+def c161 : {s : S3 // s = iter3 16 2560 c160.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t161 : st 2576 = c161.1 := st_next 16 2560 c160.1 t160 c161.1 c161.2
+set_option maxRecDepth 1000000 in
+def c162 : {s : S3 // s = iter3 16 2576 c161.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t162 : st 2592 = c162.1 := st_next 16 2576 c161.1 t161 c162.1 c162.2
+set_option maxRecDepth 1000000 in
+def c163 : {s : S3 // s = iter3 16 2592 c162.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t163 : st 2608 = c163.1 := st_next 16 2592 c162.1 t162 c163.1 c163.2
+set_option maxRecDepth 1000000 in
+def c164 : {s : S3 // s = iter3 16 2608 c163.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t164 : st 2624 = c164.1 := st_next 16 2608 c163.1 t163 c164.1 c164.2
+set_option maxRecDepth 1000000 in
+def c165 : {s : S3 // s = iter3 16 2624 c164.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t165 : st 2640 = c165.1 := st_next 16 2624 c164.1 t164 c165.1 c165.2
+set_option maxRecDepth 1000000 in
+def c166 : {s : S3 // s = iter3 16 2640 c165.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t166 : st 2656 = c166.1 := st_next 16 2640 c165.1 t165 c166.1 c166.2
+set_option maxRecDepth 1000000 in
+def c167 : {s : S3 // s = iter3 16 2656 c166.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t167 : st 2672 = c167.1 := st_next 16 2656 c166.1 t166 c167.1 c167.2
+set_option maxRecDepth 1000000 in
+def c168 : {s : S3 // s = iter3 16 2672 c167.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t168 : st 2688 = c168.1 := st_next 16 2672 c167.1 t167 c168.1 c168.2
+set_option maxRecDepth 1000000 in
+def c169 : {s : S3 // s = iter3 16 2688 c168.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t169 : st 2704 = c169.1 := st_next 16 2688 c168.1 t168 c169.1 c169.2
+set_option maxRecDepth 1000000 in
+def c170 : {s : S3 // s = iter3 16 2704 c169.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t170 : st 2720 = c170.1 := st_next 16 2704 c169.1 t169 c170.1 c170.2
+set_option maxRecDepth 1000000 in
+def c171 : {s : S3 // s = iter3 16 2720 c170.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t171 : st 2736 = c171.1 := st_next 16 2720 c170.1 t170 c171.1 c171.2
+set_option maxRecDepth 1000000 in
+def c172 : {s : S3 // s = iter3 16 2736 c171.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t172 : st 2752 = c172.1 := st_next 16 2736 c171.1 t171 c172.1 c172.2
+set_option maxRecDepth 1000000 in
+def c173 : {s : S3 // s = iter3 16 2752 c172.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t173 : st 2768 = c173.1 := st_next 16 2752 c172.1 t172 c173.1 c173.2
+set_option maxRecDepth 1000000 in
+def c174 : {s : S3 // s = iter3 16 2768 c173.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t174 : st 2784 = c174.1 := st_next 16 2768 c173.1 t173 c174.1 c174.2
+set_option maxRecDepth 1000000 in
+def c175 : {s : S3 // s = iter3 16 2784 c174.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t175 : st 2800 = c175.1 := st_next 16 2784 c174.1 t174 c175.1 c175.2
+set_option maxRecDepth 1000000 in
+def c176 : {s : S3 // s = iter3 16 2800 c175.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t176 : st 2816 = c176.1 := st_next 16 2800 c175.1 t175 c176.1 c176.2
+set_option maxRecDepth 1000000 in
+def c177 : {s : S3 // s = iter3 16 2816 c176.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t177 : st 2832 = c177.1 := st_next 16 2816 c176.1 t176 c177.1 c177.2
+set_option maxRecDepth 1000000 in
+def c178 : {s : S3 // s = iter3 16 2832 c177.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t178 : st 2848 = c178.1 := st_next 16 2832 c177.1 t177 c178.1 c178.2
+set_option maxRecDepth 1000000 in
+def c179 : {s : S3 // s = iter3 16 2848 c178.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t179 : st 2864 = c179.1 := st_next 16 2848 c178.1 t178 c179.1 c179.2
+set_option maxRecDepth 1000000 in
+def c180 : {s : S3 // s = iter3 16 2864 c179.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t180 : st 2880 = c180.1 := st_next 16 2864 c179.1 t179 c180.1 c180.2
+set_option maxRecDepth 1000000 in
+def c181 : {s : S3 // s = iter3 16 2880 c180.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t181 : st 2896 = c181.1 := st_next 16 2880 c180.1 t180 c181.1 c181.2
+set_option maxRecDepth 1000000 in
+def c182 : {s : S3 // s = iter3 16 2896 c181.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t182 : st 2912 = c182.1 := st_next 16 2896 c181.1 t181 c182.1 c182.2
+set_option maxRecDepth 1000000 in
+def c183 : {s : S3 // s = iter3 16 2912 c182.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t183 : st 2928 = c183.1 := st_next 16 2912 c182.1 t182 c183.1 c183.2
+set_option maxRecDepth 1000000 in
+def c184 : {s : S3 // s = iter3 16 2928 c183.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t184 : st 2944 = c184.1 := st_next 16 2928 c183.1 t183 c184.1 c184.2
+set_option maxRecDepth 1000000 in
+def c185 : {s : S3 // s = iter3 16 2944 c184.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t185 : st 2960 = c185.1 := st_next 16 2944 c184.1 t184 c185.1 c185.2
+set_option maxRecDepth 1000000 in
+def c186 : {s : S3 // s = iter3 16 2960 c185.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t186 : st 2976 = c186.1 := st_next 16 2960 c185.1 t185 c186.1 c186.2
+set_option maxRecDepth 1000000 in
+def c187 : {s : S3 // s = iter3 16 2976 c186.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t187 : st 2992 = c187.1 := st_next 16 2976 c186.1 t186 c187.1 c187.2
+set_option maxRecDepth 1000000 in
+def c188 : {s : S3 // s = iter3 16 2992 c187.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t188 : st 3008 = c188.1 := st_next 16 2992 c187.1 t187 c188.1 c188.2
+set_option maxRecDepth 1000000 in
+def c189 : {s : S3 // s = iter3 16 3008 c188.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t189 : st 3024 = c189.1 := st_next 16 3008 c188.1 t188 c189.1 c189.2
+set_option maxRecDepth 1000000 in
+def c190 : {s : S3 // s = iter3 16 3024 c189.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t190 : st 3040 = c190.1 := st_next 16 3024 c189.1 t189 c190.1 c190.2
+set_option maxRecDepth 1000000 in
+def c191 : {s : S3 // s = iter3 16 3040 c190.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t191 : st 3056 = c191.1 := st_next 16 3040 c190.1 t190 c191.1 c191.2
+set_option maxRecDepth 1000000 in
+def c192 : {s : S3 // s = iter3 16 3056 c191.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t192 : st 3072 = c192.1 := st_next 16 3056 c191.1 t191 c192.1 c192.2
+set_option maxRecDepth 1000000 in
+def c193 : {s : S3 // s = iter3 16 3072 c192.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t193 : st 3088 = c193.1 := st_next 16 3072 c192.1 t192 c193.1 c193.2
+set_option maxRecDepth 1000000 in
+def c194 : {s : S3 // s = iter3 16 3088 c193.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t194 : st 3104 = c194.1 := st_next 16 3088 c193.1 t193 c194.1 c194.2
+set_option maxRecDepth 1000000 in
+def c195 : {s : S3 // s = iter3 16 3104 c194.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t195 : st 3120 = c195.1 := st_next 16 3104 c194.1 t194 c195.1 c195.2
+set_option maxRecDepth 1000000 in
+def c196 : {s : S3 // s = iter3 16 3120 c195.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t196 : st 3136 = c196.1 := st_next 16 3120 c195.1 t195 c196.1 c196.2
+set_option maxRecDepth 1000000 in
+def c197 : {s : S3 // s = iter3 16 3136 c196.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t197 : st 3152 = c197.1 := st_next 16 3136 c196.1 t196 c197.1 c197.2
+set_option maxRecDepth 1000000 in
+def c198 : {s : S3 // s = iter3 16 3152 c197.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t198 : st 3168 = c198.1 := st_next 16 3152 c197.1 t197 c198.1 c198.2
+set_option maxRecDepth 1000000 in
+def c199 : {s : S3 // s = iter3 16 3168 c198.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t199 : st 3184 = c199.1 := st_next 16 3168 c198.1 t198 c199.1 c199.2
+set_option maxRecDepth 1000000 in
+def c200 : {s : S3 // s = iter3 16 3184 c199.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t200 : st 3200 = c200.1 := st_next 16 3184 c199.1 t199 c200.1 c200.2
+set_option maxRecDepth 1000000 in
+def c201 : {s : S3 // s = iter3 16 3200 c200.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t201 : st 3216 = c201.1 := st_next 16 3200 c200.1 t200 c201.1 c201.2
+set_option maxRecDepth 1000000 in
+def c202 : {s : S3 // s = iter3 16 3216 c201.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t202 : st 3232 = c202.1 := st_next 16 3216 c201.1 t201 c202.1 c202.2
+set_option maxRecDepth 1000000 in
+def c203 : {s : S3 // s = iter3 16 3232 c202.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t203 : st 3248 = c203.1 := st_next 16 3232 c202.1 t202 c203.1 c203.2
+set_option maxRecDepth 1000000 in
+def c204 : {s : S3 // s = iter3 16 3248 c203.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t204 : st 3264 = c204.1 := st_next 16 3248 c203.1 t203 c204.1 c204.2
+set_option maxRecDepth 1000000 in
+def c205 : {s : S3 // s = iter3 16 3264 c204.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t205 : st 3280 = c205.1 := st_next 16 3264 c204.1 t204 c205.1 c205.2
+set_option maxRecDepth 1000000 in
+def c206 : {s : S3 // s = iter3 16 3280 c205.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t206 : st 3296 = c206.1 := st_next 16 3280 c205.1 t205 c206.1 c206.2
+set_option maxRecDepth 1000000 in
+def c207 : {s : S3 // s = iter3 16 3296 c206.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t207 : st 3312 = c207.1 := st_next 16 3296 c206.1 t206 c207.1 c207.2
+set_option maxRecDepth 1000000 in
+def c208 : {s : S3 // s = iter3 16 3312 c207.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t208 : st 3328 = c208.1 := st_next 16 3312 c207.1 t207 c208.1 c208.2
+set_option maxRecDepth 1000000 in
+def c209 : {s : S3 // s = iter3 16 3328 c208.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t209 : st 3344 = c209.1 := st_next 16 3328 c208.1 t208 c209.1 c209.2
+set_option maxRecDepth 1000000 in
+def c210 : {s : S3 // s = iter3 16 3344 c209.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t210 : st 3360 = c210.1 := st_next 16 3344 c209.1 t209 c210.1 c210.2
+set_option maxRecDepth 1000000 in
+def c211 : {s : S3 // s = iter3 16 3360 c210.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t211 : st 3376 = c211.1 := st_next 16 3360 c210.1 t210 c211.1 c211.2
+set_option maxRecDepth 1000000 in
+def c212 : {s : S3 // s = iter3 16 3376 c211.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t212 : st 3392 = c212.1 := st_next 16 3376 c211.1 t211 c212.1 c212.2
+set_option maxRecDepth 1000000 in
+def c213 : {s : S3 // s = iter3 16 3392 c212.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t213 : st 3408 = c213.1 := st_next 16 3392 c212.1 t212 c213.1 c213.2
+set_option maxRecDepth 1000000 in
+def c214 : {s : S3 // s = iter3 16 3408 c213.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t214 : st 3424 = c214.1 := st_next 16 3408 c213.1 t213 c214.1 c214.2
+set_option maxRecDepth 1000000 in
+def c215 : {s : S3 // s = iter3 16 3424 c214.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t215 : st 3440 = c215.1 := st_next 16 3424 c214.1 t214 c215.1 c215.2
+set_option maxRecDepth 1000000 in
+def c216 : {s : S3 // s = iter3 16 3440 c215.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t216 : st 3456 = c216.1 := st_next 16 3440 c215.1 t215 c216.1 c216.2
+set_option maxRecDepth 1000000 in
+def c217 : {s : S3 // s = iter3 16 3456 c216.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t217 : st 3472 = c217.1 := st_next 16 3456 c216.1 t216 c217.1 c217.2
+set_option maxRecDepth 1000000 in
+def c218 : {s : S3 // s = iter3 16 3472 c217.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t218 : st 3488 = c218.1 := st_next 16 3472 c217.1 t217 c218.1 c218.2
+set_option maxRecDepth 1000000 in
+def c219 : {s : S3 // s = iter3 16 3488 c218.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t219 : st 3504 = c219.1 := st_next 16 3488 c218.1 t218 c219.1 c219.2
+set_option maxRecDepth 1000000 in
+def c220 : {s : S3 // s = iter3 16 3504 c219.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t220 : st 3520 = c220.1 := st_next 16 3504 c219.1 t219 c220.1 c220.2
+set_option maxRecDepth 1000000 in
+def c221 : {s : S3 // s = iter3 16 3520 c220.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t221 : st 3536 = c221.1 := st_next 16 3520 c220.1 t220 c221.1 c221.2
+set_option maxRecDepth 1000000 in
+def c222 : {s : S3 // s = iter3 16 3536 c221.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t222 : st 3552 = c222.1 := st_next 16 3536 c221.1 t221 c222.1 c222.2
+set_option maxRecDepth 1000000 in
+def c223 : {s : S3 // s = iter3 16 3552 c222.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t223 : st 3568 = c223.1 := st_next 16 3552 c222.1 t222 c223.1 c223.2
+set_option maxRecDepth 1000000 in
+def c224 : {s : S3 // s = iter3 16 3568 c223.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t224 : st 3584 = c224.1 := st_next 16 3568 c223.1 t223 c224.1 c224.2
+set_option maxRecDepth 1000000 in
+def c225 : {s : S3 // s = iter3 16 3584 c224.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t225 : st 3600 = c225.1 := st_next 16 3584 c224.1 t224 c225.1 c225.2
+set_option maxRecDepth 1000000 in
+def c226 : {s : S3 // s = iter3 16 3600 c225.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t226 : st 3616 = c226.1 := st_next 16 3600 c225.1 t225 c226.1 c226.2
+set_option maxRecDepth 1000000 in
+def c227 : {s : S3 // s = iter3 16 3616 c226.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t227 : st 3632 = c227.1 := st_next 16 3616 c226.1 t226 c227.1 c227.2
+set_option maxRecDepth 1000000 in
+def c228 : {s : S3 // s = iter3 16 3632 c227.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t228 : st 3648 = c228.1 := st_next 16 3632 c227.1 t227 c228.1 c228.2
+set_option maxRecDepth 1000000 in
+def c229 : {s : S3 // s = iter3 16 3648 c228.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t229 : st 3664 = c229.1 := st_next 16 3648 c228.1 t228 c229.1 c229.2
+set_option maxRecDepth 1000000 in
+def c230 : {s : S3 // s = iter3 16 3664 c229.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t230 : st 3680 = c230.1 := st_next 16 3664 c229.1 t229 c230.1 c230.2
+set_option maxRecDepth 1000000 in
+def c231 : {s : S3 // s = iter3 16 3680 c230.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t231 : st 3696 = c231.1 := st_next 16 3680 c230.1 t230 c231.1 c231.2
+set_option maxRecDepth 1000000 in
+def c232 : {s : S3 // s = iter3 16 3696 c231.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t232 : st 3712 = c232.1 := st_next 16 3696 c231.1 t231 c232.1 c232.2
+set_option maxRecDepth 1000000 in
+def c233 : {s : S3 // s = iter3 16 3712 c232.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t233 : st 3728 = c233.1 := st_next 16 3712 c232.1 t232 c233.1 c233.2
+set_option maxRecDepth 1000000 in
+def c234 : {s : S3 // s = iter3 16 3728 c233.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t234 : st 3744 = c234.1 := st_next 16 3728 c233.1 t233 c234.1 c234.2
+set_option maxRecDepth 1000000 in
+def c235 : {s : S3 // s = iter3 16 3744 c234.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t235 : st 3760 = c235.1 := st_next 16 3744 c234.1 t234 c235.1 c235.2
+set_option maxRecDepth 1000000 in
+def c236 : {s : S3 // s = iter3 16 3760 c235.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t236 : st 3776 = c236.1 := st_next 16 3760 c235.1 t235 c236.1 c236.2
+set_option maxRecDepth 1000000 in
+def c237 : {s : S3 // s = iter3 16 3776 c236.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t237 : st 3792 = c237.1 := st_next 16 3776 c236.1 t236 c237.1 c237.2
+set_option maxRecDepth 1000000 in
+def c238 : {s : S3 // s = iter3 16 3792 c237.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t238 : st 3808 = c238.1 := st_next 16 3792 c237.1 t237 c238.1 c238.2
+set_option maxRecDepth 1000000 in
+def c239 : {s : S3 // s = iter3 16 3808 c238.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t239 : st 3824 = c239.1 := st_next 16 3808 c238.1 t238 c239.1 c239.2
+set_option maxRecDepth 1000000 in
+def c240 : {s : S3 // s = iter3 16 3824 c239.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t240 : st 3840 = c240.1 := st_next 16 3824 c239.1 t239 c240.1 c240.2
+set_option maxRecDepth 1000000 in
+def c241 : {s : S3 // s = iter3 16 3840 c240.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t241 : st 3856 = c241.1 := st_next 16 3840 c240.1 t240 c241.1 c241.2
+set_option maxRecDepth 1000000 in
+def c242 : {s : S3 // s = iter3 16 3856 c241.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t242 : st 3872 = c242.1 := st_next 16 3856 c241.1 t241 c242.1 c242.2
+set_option maxRecDepth 1000000 in
+def c243 : {s : S3 // s = iter3 16 3872 c242.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t243 : st 3888 = c243.1 := st_next 16 3872 c242.1 t242 c243.1 c243.2
+set_option maxRecDepth 1000000 in
+def c244 : {s : S3 // s = iter3 16 3888 c243.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t244 : st 3904 = c244.1 := st_next 16 3888 c243.1 t243 c244.1 c244.2
+set_option maxRecDepth 1000000 in
+def c245 : {s : S3 // s = iter3 16 3904 c244.1} := ⟨_, by
+  conv =>
+    rhs
+    whnf
+    congr
+    · whnf
+    · whnf
+    · whnf⟩
+lemma t245 : st 3920 = c245.1 := st_next 16 3904 c244.1 t244 c245.1 c245.2
+/-- The three kernel-checked relations for one checkpoint interval. -/
+structure CheckedWindow (A B C : Prop) : Type where
+  first : A
+  second : B
+  third : C
+
+set_option maxRecDepth 1000000 in
+def checkedWindow0 : CheckedWindow (chA 16 0 ini c9.1) (chB 16 0 ini c3.1) (chC 16 0 ini c6.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow1 : CheckedWindow (chA 16 16 c1.1 c10.1) (chB 16 16 c1.1 c4.1) (chC 16 16 c1.1 c7.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow2 : CheckedWindow (chA 16 32 c2.1 c11.1) (chB 16 32 c2.1 c5.1) (chC 16 32 c2.1 c8.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow3 : CheckedWindow (chA 16 48 c3.1 c12.1) (chB 16 48 c3.1 c6.1) (chC 16 48 c3.1 c9.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow4 : CheckedWindow (chA 16 64 c4.1 c13.1) (chB 16 64 c4.1 c7.1) (chC 16 64 c4.1 c10.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow5 : CheckedWindow (chA 16 80 c5.1 c14.1) (chB 16 80 c5.1 c8.1) (chC 16 80 c5.1 c11.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow6 : CheckedWindow (chA 16 96 c6.1 c15.1) (chB 16 96 c6.1 c9.1) (chC 16 96 c6.1 c12.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow7 : CheckedWindow (chA 16 112 c7.1 c16.1) (chB 16 112 c7.1 c10.1) (chC 16 112 c7.1 c13.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow8 : CheckedWindow (chA 16 128 c8.1 c17.1) (chB 16 128 c8.1 c11.1) (chC 16 128 c8.1 c14.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow9 : CheckedWindow (chA 16 144 c9.1 c18.1) (chB 16 144 c9.1 c12.1) (chC 16 144 c9.1 c15.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow10 : CheckedWindow (chA 16 160 c10.1 c19.1) (chB 16 160 c10.1 c13.1) (chC 16 160 c10.1 c16.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow11 : CheckedWindow (chA 16 176 c11.1 c20.1) (chB 16 176 c11.1 c14.1) (chC 16 176 c11.1 c17.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow12 : CheckedWindow (chA 16 192 c12.1 c21.1) (chB 16 192 c12.1 c15.1) (chC 16 192 c12.1 c18.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow13 : CheckedWindow (chA 16 208 c13.1 c22.1) (chB 16 208 c13.1 c16.1) (chC 16 208 c13.1 c19.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow14 : CheckedWindow (chA 16 224 c14.1 c23.1) (chB 16 224 c14.1 c17.1) (chC 16 224 c14.1 c20.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow15 : CheckedWindow (chA 16 240 c15.1 c24.1) (chB 16 240 c15.1 c18.1) (chC 16 240 c15.1 c21.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow16 : CheckedWindow (chA 16 256 c16.1 c25.1) (chB 16 256 c16.1 c19.1) (chC 16 256 c16.1 c22.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow17 : CheckedWindow (chA 16 272 c17.1 c26.1) (chB 16 272 c17.1 c20.1) (chC 16 272 c17.1 c23.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow18 : CheckedWindow (chA 16 288 c18.1 c27.1) (chB 16 288 c18.1 c21.1) (chC 16 288 c18.1 c24.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow19 : CheckedWindow (chA 16 304 c19.1 c28.1) (chB 16 304 c19.1 c22.1) (chC 16 304 c19.1 c25.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow20 : CheckedWindow (chA 16 320 c20.1 c29.1) (chB 16 320 c20.1 c23.1) (chC 16 320 c20.1 c26.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow21 : CheckedWindow (chA 16 336 c21.1 c30.1) (chB 16 336 c21.1 c24.1) (chC 16 336 c21.1 c27.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow22 : CheckedWindow (chA 16 352 c22.1 c31.1) (chB 16 352 c22.1 c25.1) (chC 16 352 c22.1 c28.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow23 : CheckedWindow (chA 16 368 c23.1 c32.1) (chB 16 368 c23.1 c26.1) (chC 16 368 c23.1 c29.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow24 : CheckedWindow (chA 16 384 c24.1 c33.1) (chB 16 384 c24.1 c27.1) (chC 16 384 c24.1 c30.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow25 : CheckedWindow (chA 16 400 c25.1 c34.1) (chB 16 400 c25.1 c28.1) (chC 16 400 c25.1 c31.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow26 : CheckedWindow (chA 16 416 c26.1 c35.1) (chB 16 416 c26.1 c29.1) (chC 16 416 c26.1 c32.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow27 : CheckedWindow (chA 16 432 c27.1 c36.1) (chB 16 432 c27.1 c30.1) (chC 16 432 c27.1 c33.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow28 : CheckedWindow (chA 16 448 c28.1 c37.1) (chB 16 448 c28.1 c31.1) (chC 16 448 c28.1 c34.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow29 : CheckedWindow (chA 16 464 c29.1 c38.1) (chB 16 464 c29.1 c32.1) (chC 16 464 c29.1 c35.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow30 : CheckedWindow (chA 16 480 c30.1 c39.1) (chB 16 480 c30.1 c33.1) (chC 16 480 c30.1 c36.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow31 : CheckedWindow (chA 16 496 c31.1 c40.1) (chB 16 496 c31.1 c34.1) (chC 16 496 c31.1 c37.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow32 : CheckedWindow (chA 16 512 c32.1 c41.1) (chB 16 512 c32.1 c35.1) (chC 16 512 c32.1 c38.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow33 : CheckedWindow (chA 16 528 c33.1 c42.1) (chB 16 528 c33.1 c36.1) (chC 16 528 c33.1 c39.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow34 : CheckedWindow (chA 16 544 c34.1 c43.1) (chB 16 544 c34.1 c37.1) (chC 16 544 c34.1 c40.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow35 : CheckedWindow (chA 16 560 c35.1 c44.1) (chB 16 560 c35.1 c38.1) (chC 16 560 c35.1 c41.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow36 : CheckedWindow (chA 16 576 c36.1 c45.1) (chB 16 576 c36.1 c39.1) (chC 16 576 c36.1 c42.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow37 : CheckedWindow (chA 16 592 c37.1 c46.1) (chB 16 592 c37.1 c40.1) (chC 16 592 c37.1 c43.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow38 : CheckedWindow (chA 16 608 c38.1 c47.1) (chB 16 608 c38.1 c41.1) (chC 16 608 c38.1 c44.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow39 : CheckedWindow (chA 16 624 c39.1 c48.1) (chB 16 624 c39.1 c42.1) (chC 16 624 c39.1 c45.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow40 : CheckedWindow (chA 16 640 c40.1 c49.1) (chB 16 640 c40.1 c43.1) (chC 16 640 c40.1 c46.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow41 : CheckedWindow (chA 16 656 c41.1 c50.1) (chB 16 656 c41.1 c44.1) (chC 16 656 c41.1 c47.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow42 : CheckedWindow (chA 16 672 c42.1 c51.1) (chB 16 672 c42.1 c45.1) (chC 16 672 c42.1 c48.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow43 : CheckedWindow (chA 16 688 c43.1 c52.1) (chB 16 688 c43.1 c46.1) (chC 16 688 c43.1 c49.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow44 : CheckedWindow (chA 16 704 c44.1 c53.1) (chB 16 704 c44.1 c47.1) (chC 16 704 c44.1 c50.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow45 : CheckedWindow (chA 16 720 c45.1 c54.1) (chB 16 720 c45.1 c48.1) (chC 16 720 c45.1 c51.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow46 : CheckedWindow (chA 16 736 c46.1 c55.1) (chB 16 736 c46.1 c49.1) (chC 16 736 c46.1 c52.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow47 : CheckedWindow (chA 16 752 c47.1 c56.1) (chB 16 752 c47.1 c50.1) (chC 16 752 c47.1 c53.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow48 : CheckedWindow (chA 16 768 c48.1 c57.1) (chB 16 768 c48.1 c51.1) (chC 16 768 c48.1 c54.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow49 : CheckedWindow (chA 16 784 c49.1 c58.1) (chB 16 784 c49.1 c52.1) (chC 16 784 c49.1 c55.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow50 : CheckedWindow (chA 16 800 c50.1 c59.1) (chB 16 800 c50.1 c53.1) (chC 16 800 c50.1 c56.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow51 : CheckedWindow (chA 16 816 c51.1 c60.1) (chB 16 816 c51.1 c54.1) (chC 16 816 c51.1 c57.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow52 : CheckedWindow (chA 16 832 c52.1 c61.1) (chB 16 832 c52.1 c55.1) (chC 16 832 c52.1 c58.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow53 : CheckedWindow (chA 16 848 c53.1 c62.1) (chB 16 848 c53.1 c56.1) (chC 16 848 c53.1 c59.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow54 : CheckedWindow (chA 16 864 c54.1 c63.1) (chB 16 864 c54.1 c57.1) (chC 16 864 c54.1 c60.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow55 : CheckedWindow (chA 16 880 c55.1 c64.1) (chB 16 880 c55.1 c58.1) (chC 16 880 c55.1 c61.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow56 : CheckedWindow (chA 16 896 c56.1 c65.1) (chB 16 896 c56.1 c59.1) (chC 16 896 c56.1 c62.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow57 : CheckedWindow (chA 16 912 c57.1 c66.1) (chB 16 912 c57.1 c60.1) (chC 16 912 c57.1 c63.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow58 : CheckedWindow (chA 16 928 c58.1 c67.1) (chB 16 928 c58.1 c61.1) (chC 16 928 c58.1 c64.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow59 : CheckedWindow (chA 16 944 c59.1 c68.1) (chB 16 944 c59.1 c62.1) (chC 16 944 c59.1 c65.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow60 : CheckedWindow (chA 16 960 c60.1 c69.1) (chB 16 960 c60.1 c63.1) (chC 16 960 c60.1 c66.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow61 : CheckedWindow (chA 16 976 c61.1 c70.1) (chB 16 976 c61.1 c64.1) (chC 16 976 c61.1 c67.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow62 : CheckedWindow (chA 16 992 c62.1 c71.1) (chB 16 992 c62.1 c65.1) (chC 16 992 c62.1 c68.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow63 : CheckedWindow (chA 16 1008 c63.1 c72.1) (chB 16 1008 c63.1 c66.1) (chC 16 1008 c63.1 c69.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow64 : CheckedWindow (chA 16 1024 c64.1 c73.1) (chB 16 1024 c64.1 c67.1) (chC 16 1024 c64.1 c70.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow65 : CheckedWindow (chA 16 1040 c65.1 c74.1) (chB 16 1040 c65.1 c68.1) (chC 16 1040 c65.1 c71.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow66 : CheckedWindow (chA 16 1056 c66.1 c75.1) (chB 16 1056 c66.1 c69.1) (chC 16 1056 c66.1 c72.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow67 : CheckedWindow (chA 16 1072 c67.1 c76.1) (chB 16 1072 c67.1 c70.1) (chC 16 1072 c67.1 c73.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow68 : CheckedWindow (chA 16 1088 c68.1 c77.1) (chB 16 1088 c68.1 c71.1) (chC 16 1088 c68.1 c74.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow69 : CheckedWindow (chA 16 1104 c69.1 c78.1) (chB 16 1104 c69.1 c72.1) (chC 16 1104 c69.1 c75.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow70 : CheckedWindow (chA 16 1120 c70.1 c79.1) (chB 16 1120 c70.1 c73.1) (chC 16 1120 c70.1 c76.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow71 : CheckedWindow (chA 16 1136 c71.1 c80.1) (chB 16 1136 c71.1 c74.1) (chC 16 1136 c71.1 c77.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow72 : CheckedWindow (chA 16 1152 c72.1 c81.1) (chB 16 1152 c72.1 c75.1) (chC 16 1152 c72.1 c78.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow73 : CheckedWindow (chA 16 1168 c73.1 c82.1) (chB 16 1168 c73.1 c76.1) (chC 16 1168 c73.1 c79.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow74 : CheckedWindow (chA 16 1184 c74.1 c83.1) (chB 16 1184 c74.1 c77.1) (chC 16 1184 c74.1 c80.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow75 : CheckedWindow (chA 16 1200 c75.1 c84.1) (chB 16 1200 c75.1 c78.1) (chC 16 1200 c75.1 c81.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow76 : CheckedWindow (chA 16 1216 c76.1 c85.1) (chB 16 1216 c76.1 c79.1) (chC 16 1216 c76.1 c82.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow77 : CheckedWindow (chA 16 1232 c77.1 c86.1) (chB 16 1232 c77.1 c80.1) (chC 16 1232 c77.1 c83.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow78 : CheckedWindow (chA 16 1248 c78.1 c87.1) (chB 16 1248 c78.1 c81.1) (chC 16 1248 c78.1 c84.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow79 : CheckedWindow (chA 16 1264 c79.1 c88.1) (chB 16 1264 c79.1 c82.1) (chC 16 1264 c79.1 c85.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow80 : CheckedWindow (chA 16 1280 c80.1 c89.1) (chB 16 1280 c80.1 c83.1) (chC 16 1280 c80.1 c86.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow81 : CheckedWindow (chA 16 1296 c81.1 c90.1) (chB 16 1296 c81.1 c84.1) (chC 16 1296 c81.1 c87.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow82 : CheckedWindow (chA 16 1312 c82.1 c91.1) (chB 16 1312 c82.1 c85.1) (chC 16 1312 c82.1 c88.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow83 : CheckedWindow (chA 16 1328 c83.1 c92.1) (chB 16 1328 c83.1 c86.1) (chC 16 1328 c83.1 c89.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow84 : CheckedWindow (chA 16 1344 c84.1 c93.1) (chB 16 1344 c84.1 c87.1) (chC 16 1344 c84.1 c90.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow85 : CheckedWindow (chA 16 1360 c85.1 c94.1) (chB 16 1360 c85.1 c88.1) (chC 16 1360 c85.1 c91.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow86 : CheckedWindow (chA 16 1376 c86.1 c95.1) (chB 16 1376 c86.1 c89.1) (chC 16 1376 c86.1 c92.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow87 : CheckedWindow (chA 16 1392 c87.1 c96.1) (chB 16 1392 c87.1 c90.1) (chC 16 1392 c87.1 c93.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow88 : CheckedWindow (chA 16 1408 c88.1 c97.1) (chB 16 1408 c88.1 c91.1) (chC 16 1408 c88.1 c94.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow89 : CheckedWindow (chA 16 1424 c89.1 c98.1) (chB 16 1424 c89.1 c92.1) (chC 16 1424 c89.1 c95.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow90 : CheckedWindow (chA 16 1440 c90.1 c99.1) (chB 16 1440 c90.1 c93.1) (chC 16 1440 c90.1 c96.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow91 : CheckedWindow (chA 16 1456 c91.1 c100.1) (chB 16 1456 c91.1 c94.1) (chC 16 1456 c91.1 c97.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow92 : CheckedWindow (chA 16 1472 c92.1 c101.1) (chB 16 1472 c92.1 c95.1) (chC 16 1472 c92.1 c98.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow93 : CheckedWindow (chA 16 1488 c93.1 c102.1) (chB 16 1488 c93.1 c96.1) (chC 16 1488 c93.1 c99.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow94 : CheckedWindow (chA 16 1504 c94.1 c103.1) (chB 16 1504 c94.1 c97.1) (chC 16 1504 c94.1 c100.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow95 : CheckedWindow (chA 16 1520 c95.1 c104.1) (chB 16 1520 c95.1 c98.1) (chC 16 1520 c95.1 c101.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow96 : CheckedWindow (chA 16 1536 c96.1 c105.1) (chB 16 1536 c96.1 c99.1) (chC 16 1536 c96.1 c102.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow97 : CheckedWindow (chA 16 1552 c97.1 c106.1) (chB 16 1552 c97.1 c100.1) (chC 16 1552 c97.1 c103.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow98 : CheckedWindow (chA 16 1568 c98.1 c107.1) (chB 16 1568 c98.1 c101.1) (chC 16 1568 c98.1 c104.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow99 : CheckedWindow (chA 16 1584 c99.1 c108.1) (chB 16 1584 c99.1 c102.1) (chC 16 1584 c99.1 c105.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow100 : CheckedWindow (chA 16 1600 c100.1 c109.1) (chB 16 1600 c100.1 c103.1) (chC 16 1600 c100.1 c106.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow101 : CheckedWindow (chA 16 1616 c101.1 c110.1) (chB 16 1616 c101.1 c104.1) (chC 16 1616 c101.1 c107.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow102 : CheckedWindow (chA 16 1632 c102.1 c111.1) (chB 16 1632 c102.1 c105.1) (chC 16 1632 c102.1 c108.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow103 : CheckedWindow (chA 16 1648 c103.1 c112.1) (chB 16 1648 c103.1 c106.1) (chC 16 1648 c103.1 c109.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow104 : CheckedWindow (chA 16 1664 c104.1 c113.1) (chB 16 1664 c104.1 c107.1) (chC 16 1664 c104.1 c110.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow105 : CheckedWindow (chA 16 1680 c105.1 c114.1) (chB 16 1680 c105.1 c108.1) (chC 16 1680 c105.1 c111.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow106 : CheckedWindow (chA 16 1696 c106.1 c115.1) (chB 16 1696 c106.1 c109.1) (chC 16 1696 c106.1 c112.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow107 : CheckedWindow (chA 16 1712 c107.1 c116.1) (chB 16 1712 c107.1 c110.1) (chC 16 1712 c107.1 c113.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow108 : CheckedWindow (chA 16 1728 c108.1 c117.1) (chB 16 1728 c108.1 c111.1) (chC 16 1728 c108.1 c114.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow109 : CheckedWindow (chA 16 1744 c109.1 c118.1) (chB 16 1744 c109.1 c112.1) (chC 16 1744 c109.1 c115.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow110 : CheckedWindow (chA 16 1760 c110.1 c119.1) (chB 16 1760 c110.1 c113.1) (chC 16 1760 c110.1 c116.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow111 : CheckedWindow (chA 16 1776 c111.1 c120.1) (chB 16 1776 c111.1 c114.1) (chC 16 1776 c111.1 c117.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow112 : CheckedWindow (chA 16 1792 c112.1 c121.1) (chB 16 1792 c112.1 c115.1) (chC 16 1792 c112.1 c118.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow113 : CheckedWindow (chA 16 1808 c113.1 c122.1) (chB 16 1808 c113.1 c116.1) (chC 16 1808 c113.1 c119.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow114 : CheckedWindow (chA 16 1824 c114.1 c123.1) (chB 16 1824 c114.1 c117.1) (chC 16 1824 c114.1 c120.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow115 : CheckedWindow (chA 16 1840 c115.1 c124.1) (chB 16 1840 c115.1 c118.1) (chC 16 1840 c115.1 c121.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow116 : CheckedWindow (chA 16 1856 c116.1 c125.1) (chB 16 1856 c116.1 c119.1) (chC 16 1856 c116.1 c122.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow117 : CheckedWindow (chA 16 1872 c117.1 c126.1) (chB 16 1872 c117.1 c120.1) (chC 16 1872 c117.1 c123.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow118 : CheckedWindow (chA 16 1888 c118.1 c127.1) (chB 16 1888 c118.1 c121.1) (chC 16 1888 c118.1 c124.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow119 : CheckedWindow (chA 16 1904 c119.1 c128.1) (chB 16 1904 c119.1 c122.1) (chC 16 1904 c119.1 c125.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow120 : CheckedWindow (chA 16 1920 c120.1 c129.1) (chB 16 1920 c120.1 c123.1) (chC 16 1920 c120.1 c126.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow121 : CheckedWindow (chA 16 1936 c121.1 c130.1) (chB 16 1936 c121.1 c124.1) (chC 16 1936 c121.1 c127.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow122 : CheckedWindow (chA 16 1952 c122.1 c131.1) (chB 16 1952 c122.1 c125.1) (chC 16 1952 c122.1 c128.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow123 : CheckedWindow (chA 16 1968 c123.1 c132.1) (chB 16 1968 c123.1 c126.1) (chC 16 1968 c123.1 c129.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow124 : CheckedWindow (chA 16 1984 c124.1 c133.1) (chB 16 1984 c124.1 c127.1) (chC 16 1984 c124.1 c130.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow125 : CheckedWindow (chA 16 2000 c125.1 c134.1) (chB 16 2000 c125.1 c128.1) (chC 16 2000 c125.1 c131.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow126 : CheckedWindow (chA 16 2016 c126.1 c135.1) (chB 16 2016 c126.1 c129.1) (chC 16 2016 c126.1 c132.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow127 : CheckedWindow (chA 16 2032 c127.1 c136.1) (chB 16 2032 c127.1 c130.1) (chC 16 2032 c127.1 c133.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow128 : CheckedWindow (chA 16 2048 c128.1 c137.1) (chB 16 2048 c128.1 c131.1) (chC 16 2048 c128.1 c134.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow129 : CheckedWindow (chA 16 2064 c129.1 c138.1) (chB 16 2064 c129.1 c132.1) (chC 16 2064 c129.1 c135.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow130 : CheckedWindow (chA 16 2080 c130.1 c139.1) (chB 16 2080 c130.1 c133.1) (chC 16 2080 c130.1 c136.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow131 : CheckedWindow (chA 16 2096 c131.1 c140.1) (chB 16 2096 c131.1 c134.1) (chC 16 2096 c131.1 c137.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow132 : CheckedWindow (chA 16 2112 c132.1 c141.1) (chB 16 2112 c132.1 c135.1) (chC 16 2112 c132.1 c138.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow133 : CheckedWindow (chA 16 2128 c133.1 c142.1) (chB 16 2128 c133.1 c136.1) (chC 16 2128 c133.1 c139.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow134 : CheckedWindow (chA 16 2144 c134.1 c143.1) (chB 16 2144 c134.1 c137.1) (chC 16 2144 c134.1 c140.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow135 : CheckedWindow (chA 16 2160 c135.1 c144.1) (chB 16 2160 c135.1 c138.1) (chC 16 2160 c135.1 c141.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow136 : CheckedWindow (chA 16 2176 c136.1 c145.1) (chB 16 2176 c136.1 c139.1) (chC 16 2176 c136.1 c142.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow137 : CheckedWindow (chA 16 2192 c137.1 c146.1) (chB 16 2192 c137.1 c140.1) (chC 16 2192 c137.1 c143.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow138 : CheckedWindow (chA 16 2208 c138.1 c147.1) (chB 16 2208 c138.1 c141.1) (chC 16 2208 c138.1 c144.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow139 : CheckedWindow (chA 16 2224 c139.1 c148.1) (chB 16 2224 c139.1 c142.1) (chC 16 2224 c139.1 c145.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow140 : CheckedWindow (chA 16 2240 c140.1 c149.1) (chB 16 2240 c140.1 c143.1) (chC 16 2240 c140.1 c146.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow141 : CheckedWindow (chA 16 2256 c141.1 c150.1) (chB 16 2256 c141.1 c144.1) (chC 16 2256 c141.1 c147.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow142 : CheckedWindow (chA 16 2272 c142.1 c151.1) (chB 16 2272 c142.1 c145.1) (chC 16 2272 c142.1 c148.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow143 : CheckedWindow (chA 16 2288 c143.1 c152.1) (chB 16 2288 c143.1 c146.1) (chC 16 2288 c143.1 c149.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow144 : CheckedWindow (chA 16 2304 c144.1 c153.1) (chB 16 2304 c144.1 c147.1) (chC 16 2304 c144.1 c150.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow145 : CheckedWindow (chA 16 2320 c145.1 c154.1) (chB 16 2320 c145.1 c148.1) (chC 16 2320 c145.1 c151.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow146 : CheckedWindow (chA 16 2336 c146.1 c155.1) (chB 16 2336 c146.1 c149.1) (chC 16 2336 c146.1 c152.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow147 : CheckedWindow (chA 16 2352 c147.1 c156.1) (chB 16 2352 c147.1 c150.1) (chC 16 2352 c147.1 c153.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow148 : CheckedWindow (chA 16 2368 c148.1 c157.1) (chB 16 2368 c148.1 c151.1) (chC 16 2368 c148.1 c154.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow149 : CheckedWindow (chA 16 2384 c149.1 c158.1) (chB 16 2384 c149.1 c152.1) (chC 16 2384 c149.1 c155.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow150 : CheckedWindow (chA 16 2400 c150.1 c159.1) (chB 16 2400 c150.1 c153.1) (chC 16 2400 c150.1 c156.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow151 : CheckedWindow (chA 16 2416 c151.1 c160.1) (chB 16 2416 c151.1 c154.1) (chC 16 2416 c151.1 c157.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow152 : CheckedWindow (chA 16 2432 c152.1 c161.1) (chB 16 2432 c152.1 c155.1) (chC 16 2432 c152.1 c158.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow153 : CheckedWindow (chA 16 2448 c153.1 c162.1) (chB 16 2448 c153.1 c156.1) (chC 16 2448 c153.1 c159.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow154 : CheckedWindow (chA 16 2464 c154.1 c163.1) (chB 16 2464 c154.1 c157.1) (chC 16 2464 c154.1 c160.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow155 : CheckedWindow (chA 16 2480 c155.1 c164.1) (chB 16 2480 c155.1 c158.1) (chC 16 2480 c155.1 c161.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow156 : CheckedWindow (chA 16 2496 c156.1 c165.1) (chB 16 2496 c156.1 c159.1) (chC 16 2496 c156.1 c162.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow157 : CheckedWindow (chA 16 2512 c157.1 c166.1) (chB 16 2512 c157.1 c160.1) (chC 16 2512 c157.1 c163.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow158 : CheckedWindow (chA 16 2528 c158.1 c167.1) (chB 16 2528 c158.1 c161.1) (chC 16 2528 c158.1 c164.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow159 : CheckedWindow (chA 16 2544 c159.1 c168.1) (chB 16 2544 c159.1 c162.1) (chC 16 2544 c159.1 c165.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow160 : CheckedWindow (chA 16 2560 c160.1 c169.1) (chB 16 2560 c160.1 c163.1) (chC 16 2560 c160.1 c166.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow161 : CheckedWindow (chA 16 2576 c161.1 c170.1) (chB 16 2576 c161.1 c164.1) (chC 16 2576 c161.1 c167.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow162 : CheckedWindow (chA 16 2592 c162.1 c171.1) (chB 16 2592 c162.1 c165.1) (chC 16 2592 c162.1 c168.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow163 : CheckedWindow (chA 16 2608 c163.1 c172.1) (chB 16 2608 c163.1 c166.1) (chC 16 2608 c163.1 c169.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow164 : CheckedWindow (chA 16 2624 c164.1 c173.1) (chB 16 2624 c164.1 c167.1) (chC 16 2624 c164.1 c170.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow165 : CheckedWindow (chA 16 2640 c165.1 c174.1) (chB 16 2640 c165.1 c168.1) (chC 16 2640 c165.1 c171.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow166 : CheckedWindow (chA 16 2656 c166.1 c175.1) (chB 16 2656 c166.1 c169.1) (chC 16 2656 c166.1 c172.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow167 : CheckedWindow (chA 16 2672 c167.1 c176.1) (chB 16 2672 c167.1 c170.1) (chC 16 2672 c167.1 c173.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow168 : CheckedWindow (chA 16 2688 c168.1 c177.1) (chB 16 2688 c168.1 c171.1) (chC 16 2688 c168.1 c174.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow169 : CheckedWindow (chA 16 2704 c169.1 c178.1) (chB 16 2704 c169.1 c172.1) (chC 16 2704 c169.1 c175.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow170 : CheckedWindow (chA 16 2720 c170.1 c179.1) (chB 16 2720 c170.1 c173.1) (chC 16 2720 c170.1 c176.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow171 : CheckedWindow (chA 16 2736 c171.1 c180.1) (chB 16 2736 c171.1 c174.1) (chC 16 2736 c171.1 c177.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow172 : CheckedWindow (chA 16 2752 c172.1 c181.1) (chB 16 2752 c172.1 c175.1) (chC 16 2752 c172.1 c178.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow173 : CheckedWindow (chA 16 2768 c173.1 c182.1) (chB 16 2768 c173.1 c176.1) (chC 16 2768 c173.1 c179.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow174 : CheckedWindow (chA 16 2784 c174.1 c183.1) (chB 16 2784 c174.1 c177.1) (chC 16 2784 c174.1 c180.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow175 : CheckedWindow (chA 16 2800 c175.1 c184.1) (chB 16 2800 c175.1 c178.1) (chC 16 2800 c175.1 c181.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow176 : CheckedWindow (chA 16 2816 c176.1 c185.1) (chB 16 2816 c176.1 c179.1) (chC 16 2816 c176.1 c182.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow177 : CheckedWindow (chA 16 2832 c177.1 c186.1) (chB 16 2832 c177.1 c180.1) (chC 16 2832 c177.1 c183.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow178 : CheckedWindow (chA 16 2848 c178.1 c187.1) (chB 16 2848 c178.1 c181.1) (chC 16 2848 c178.1 c184.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow179 : CheckedWindow (chA 16 2864 c179.1 c188.1) (chB 16 2864 c179.1 c182.1) (chC 16 2864 c179.1 c185.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow180 : CheckedWindow (chA 16 2880 c180.1 c189.1) (chB 16 2880 c180.1 c183.1) (chC 16 2880 c180.1 c186.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow181 : CheckedWindow (chA 16 2896 c181.1 c190.1) (chB 16 2896 c181.1 c184.1) (chC 16 2896 c181.1 c187.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow182 : CheckedWindow (chA 16 2912 c182.1 c191.1) (chB 16 2912 c182.1 c185.1) (chC 16 2912 c182.1 c188.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow183 : CheckedWindow (chA 16 2928 c183.1 c192.1) (chB 16 2928 c183.1 c186.1) (chC 16 2928 c183.1 c189.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow184 : CheckedWindow (chA 16 2944 c184.1 c193.1) (chB 16 2944 c184.1 c187.1) (chC 16 2944 c184.1 c190.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow185 : CheckedWindow (chA 16 2960 c185.1 c194.1) (chB 16 2960 c185.1 c188.1) (chC 16 2960 c185.1 c191.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow186 : CheckedWindow (chA 16 2976 c186.1 c195.1) (chB 16 2976 c186.1 c189.1) (chC 16 2976 c186.1 c192.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow187 : CheckedWindow (chA 16 2992 c187.1 c196.1) (chB 16 2992 c187.1 c190.1) (chC 16 2992 c187.1 c193.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow188 : CheckedWindow (chA 16 3008 c188.1 c197.1) (chB 16 3008 c188.1 c191.1) (chC 16 3008 c188.1 c194.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow189 : CheckedWindow (chA 16 3024 c189.1 c198.1) (chB 16 3024 c189.1 c192.1) (chC 16 3024 c189.1 c195.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow190 : CheckedWindow (chA 16 3040 c190.1 c199.1) (chB 16 3040 c190.1 c193.1) (chC 16 3040 c190.1 c196.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow191 : CheckedWindow (chA 16 3056 c191.1 c200.1) (chB 16 3056 c191.1 c194.1) (chC 16 3056 c191.1 c197.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow192 : CheckedWindow (chA 16 3072 c192.1 c201.1) (chB 16 3072 c192.1 c195.1) (chC 16 3072 c192.1 c198.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow193 : CheckedWindow (chA 16 3088 c193.1 c202.1) (chB 16 3088 c193.1 c196.1) (chC 16 3088 c193.1 c199.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow194 : CheckedWindow (chA 16 3104 c194.1 c203.1) (chB 16 3104 c194.1 c197.1) (chC 16 3104 c194.1 c200.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow195 : CheckedWindow (chA 16 3120 c195.1 c204.1) (chB 16 3120 c195.1 c198.1) (chC 16 3120 c195.1 c201.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow196 : CheckedWindow (chA 16 3136 c196.1 c205.1) (chB 16 3136 c196.1 c199.1) (chC 16 3136 c196.1 c202.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow197 : CheckedWindow (chA 16 3152 c197.1 c206.1) (chB 16 3152 c197.1 c200.1) (chC 16 3152 c197.1 c203.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow198 : CheckedWindow (chA 16 3168 c198.1 c207.1) (chB 16 3168 c198.1 c201.1) (chC 16 3168 c198.1 c204.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow199 : CheckedWindow (chA 16 3184 c199.1 c208.1) (chB 16 3184 c199.1 c202.1) (chC 16 3184 c199.1 c205.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow200 : CheckedWindow (chA 16 3200 c200.1 c209.1) (chB 16 3200 c200.1 c203.1) (chC 16 3200 c200.1 c206.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow201 : CheckedWindow (chA 16 3216 c201.1 c210.1) (chB 16 3216 c201.1 c204.1) (chC 16 3216 c201.1 c207.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow202 : CheckedWindow (chA 16 3232 c202.1 c211.1) (chB 16 3232 c202.1 c205.1) (chC 16 3232 c202.1 c208.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow203 : CheckedWindow (chA 16 3248 c203.1 c212.1) (chB 16 3248 c203.1 c206.1) (chC 16 3248 c203.1 c209.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow204 : CheckedWindow (chA 16 3264 c204.1 c213.1) (chB 16 3264 c204.1 c207.1) (chC 16 3264 c204.1 c210.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow205 : CheckedWindow (chA 16 3280 c205.1 c214.1) (chB 16 3280 c205.1 c208.1) (chC 16 3280 c205.1 c211.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow206 : CheckedWindow (chA 16 3296 c206.1 c215.1) (chB 16 3296 c206.1 c209.1) (chC 16 3296 c206.1 c212.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow207 : CheckedWindow (chA 16 3312 c207.1 c216.1) (chB 16 3312 c207.1 c210.1) (chC 16 3312 c207.1 c213.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow208 : CheckedWindow (chA 16 3328 c208.1 c217.1) (chB 16 3328 c208.1 c211.1) (chC 16 3328 c208.1 c214.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow209 : CheckedWindow (chA 16 3344 c209.1 c218.1) (chB 16 3344 c209.1 c212.1) (chC 16 3344 c209.1 c215.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow210 : CheckedWindow (chA 16 3360 c210.1 c219.1) (chB 16 3360 c210.1 c213.1) (chC 16 3360 c210.1 c216.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow211 : CheckedWindow (chA 16 3376 c211.1 c220.1) (chB 16 3376 c211.1 c214.1) (chC 16 3376 c211.1 c217.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow212 : CheckedWindow (chA 16 3392 c212.1 c221.1) (chB 16 3392 c212.1 c215.1) (chC 16 3392 c212.1 c218.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow213 : CheckedWindow (chA 16 3408 c213.1 c222.1) (chB 16 3408 c213.1 c216.1) (chC 16 3408 c213.1 c219.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow214 : CheckedWindow (chA 16 3424 c214.1 c223.1) (chB 16 3424 c214.1 c217.1) (chC 16 3424 c214.1 c220.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow215 : CheckedWindow (chA 16 3440 c215.1 c224.1) (chB 16 3440 c215.1 c218.1) (chC 16 3440 c215.1 c221.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow216 : CheckedWindow (chA 16 3456 c216.1 c225.1) (chB 16 3456 c216.1 c219.1) (chC 16 3456 c216.1 c222.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow217 : CheckedWindow (chA 16 3472 c217.1 c226.1) (chB 16 3472 c217.1 c220.1) (chC 16 3472 c217.1 c223.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow218 : CheckedWindow (chA 16 3488 c218.1 c227.1) (chB 16 3488 c218.1 c221.1) (chC 16 3488 c218.1 c224.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow219 : CheckedWindow (chA 16 3504 c219.1 c228.1) (chB 16 3504 c219.1 c222.1) (chC 16 3504 c219.1 c225.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow220 : CheckedWindow (chA 16 3520 c220.1 c229.1) (chB 16 3520 c220.1 c223.1) (chC 16 3520 c220.1 c226.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow221 : CheckedWindow (chA 16 3536 c221.1 c230.1) (chB 16 3536 c221.1 c224.1) (chC 16 3536 c221.1 c227.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow222 : CheckedWindow (chA 16 3552 c222.1 c231.1) (chB 16 3552 c222.1 c225.1) (chC 16 3552 c222.1 c228.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow223 : CheckedWindow (chA 16 3568 c223.1 c232.1) (chB 16 3568 c223.1 c226.1) (chC 16 3568 c223.1 c229.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow224 : CheckedWindow (chA 16 3584 c224.1 c233.1) (chB 16 3584 c224.1 c227.1) (chC 16 3584 c224.1 c230.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow225 : CheckedWindow (chA 16 3600 c225.1 c234.1) (chB 16 3600 c225.1 c228.1) (chC 16 3600 c225.1 c231.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow226 : CheckedWindow (chA 16 3616 c226.1 c235.1) (chB 16 3616 c226.1 c229.1) (chC 16 3616 c226.1 c232.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow227 : CheckedWindow (chA 16 3632 c227.1 c236.1) (chB 16 3632 c227.1 c230.1) (chC 16 3632 c227.1 c233.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow228 : CheckedWindow (chA 16 3648 c228.1 c237.1) (chB 16 3648 c228.1 c231.1) (chC 16 3648 c228.1 c234.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow229 : CheckedWindow (chA 16 3664 c229.1 c238.1) (chB 16 3664 c229.1 c232.1) (chC 16 3664 c229.1 c235.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow230 : CheckedWindow (chA 16 3680 c230.1 c239.1) (chB 16 3680 c230.1 c233.1) (chC 16 3680 c230.1 c236.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow231 : CheckedWindow (chA 16 3696 c231.1 c240.1) (chB 16 3696 c231.1 c234.1) (chC 16 3696 c231.1 c237.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow232 : CheckedWindow (chA 16 3712 c232.1 c241.1) (chB 16 3712 c232.1 c235.1) (chC 16 3712 c232.1 c238.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow233 : CheckedWindow (chA 16 3728 c233.1 c242.1) (chB 16 3728 c233.1 c236.1) (chC 16 3728 c233.1 c239.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow234 : CheckedWindow (chA 16 3744 c234.1 c243.1) (chB 16 3744 c234.1 c237.1) (chC 16 3744 c234.1 c240.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow235 : CheckedWindow (chA 16 3760 c235.1 c244.1) (chB 16 3760 c235.1 c238.1) (chC 16 3760 c235.1 c241.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+set_option maxRecDepth 1000000 in
+def checkedWindow236 : CheckedWindow (chA 16 3776 c236.1 c245.1) (chB 16 3776 c236.1 c239.1) (chC 16 3776 c236.1 c242.1) where
+  first := by unfold chA; decide +kernel
+  second := by unfold chB; decide +kernel
+  third := by unfold chC; decide +kernel
+
+lemma ok_all : ∀ n, 1 ≤ n → n < 3792 → IdsQ n ∧ hok n (G n) = true := by
   intro n h1 h2
-  by_cases c0 : n < 100
-  · exact chunk_idsg 100 0 _ st_0 ok_0 n h1 (by omega) (by omega)
-  by_cases c100 : n < 200
-  · exact chunk_idsg 100 100 _ st_100 ok_100 n h1 (by omega) (by omega)
-  by_cases c200 : n < 300
-  · exact chunk_idsg 100 200 _ st_200 ok_200 n h1 (by omega) (by omega)
-  by_cases c300 : n < 400
-  · exact chunk_idsg 100 300 _ st_300 ok_300 n h1 (by omega) (by omega)
-  by_cases c400 : n < 500
-  · exact chunk_idsg 100 400 _ st_400 ok_400 n h1 (by omega) (by omega)
-  by_cases c500 : n < 600
-  · exact chunk_idsg 100 500 _ st_500 ok_500 n h1 (by omega) (by omega)
-  by_cases c600 : n < 700
-  · exact chunk_idsg 100 600 _ st_600 ok_600 n h1 (by omega) (by omega)
-  by_cases c700 : n < 800
-  · exact chunk_idsg 100 700 _ st_700 ok_700 n h1 (by omega) (by omega)
-  by_cases c800 : n < 900
-  · exact chunk_idsg 100 800 _ st_800 ok_800 n h1 (by omega) (by omega)
-  by_cases c900 : n < 1000
-  · exact chunk_idsg 100 900 _ st_900 ok_900 n h1 (by omega) (by omega)
-  by_cases c1000 : n < 1100
-  · exact chunk_idsg 100 1000 _ st_1000 ok_1000 n h1 (by omega) (by omega)
-  by_cases c1100 : n < 1200
-  · exact chunk_idsg 100 1100 _ st_1100 ok_1100 n h1 (by omega) (by omega)
-  by_cases c1200 : n < 1300
-  · exact chunk_idsg 100 1200 _ st_1200 ok_1200 n h1 (by omega) (by omega)
-  by_cases c1300 : n < 1400
-  · exact chunk_idsg 100 1300 _ st_1300 ok_1300 n h1 (by omega) (by omega)
-  by_cases c1400 : n < 1500
-  · exact chunk_idsg 100 1400 _ st_1400 ok_1400 n h1 (by omega) (by omega)
-  by_cases c1500 : n < 1600
-  · exact chunk_idsg 100 1500 _ st_1500 ok_1500 n h1 (by omega) (by omega)
-  by_cases c1600 : n < 1700
-  · exact chunk_idsg 100 1600 _ st_1600 ok_1600 n h1 (by omega) (by omega)
-  by_cases c1700 : n < 1800
-  · exact chunk_idsg 100 1700 _ st_1700 ok_1700 n h1 (by omega) (by omega)
-  by_cases c1800 : n < 1900
-  · exact chunk_idsg 100 1800 _ st_1800 ok_1800 n h1 (by omega) (by omega)
-  by_cases c1900 : n < 2000
-  · exact chunk_idsg 100 1900 _ st_1900 ok_1900 n h1 (by omega) (by omega)
-  by_cases c2000 : n < 2100
-  · exact chunk_idsg 100 2000 _ st_2000 ok_2000 n h1 (by omega) (by omega)
-  by_cases c2100 : n < 2200
-  · exact chunk_idsg 100 2100 _ st_2100 ok_2100 n h1 (by omega) (by omega)
-  by_cases c2200 : n < 2300
-  · exact chunk_idsg 100 2200 _ st_2200 ok_2200 n h1 (by omega) (by omega)
-  by_cases c2300 : n < 2400
-  · exact chunk_idsg 100 2300 _ st_2300 ok_2300 n h1 (by omega) (by omega)
-  by_cases c2400 : n < 2500
-  · exact chunk_idsg 100 2400 _ st_2400 ok_2400 n h1 (by omega) (by omega)
-  by_cases c2500 : n < 2600
-  · exact chunk_idsg 100 2500 _ st_2500 ok_2500 n h1 (by omega) (by omega)
-  by_cases c2600 : n < 2700
-  · exact chunk_idsg 100 2600 _ st_2600 ok_2600 n h1 (by omega) (by omega)
-  by_cases c2700 : n < 2800
-  · exact chunk_idsg 100 2700 _ st_2700 ok_2700 n h1 (by omega) (by omega)
-  by_cases c2800 : n < 2900
-  · exact chunk_idsg 100 2800 _ st_2800 ok_2800 n h1 (by omega) (by omega)
-  by_cases c2900 : n < 3000
-  · exact chunk_idsg 100 2900 _ st_2900 ok_2900 n h1 (by omega) (by omega)
-  by_cases c3000 : n < 3100
-  · exact chunk_idsg 100 3000 _ st_3000 ok_3000 n h1 (by omega) (by omega)
-  by_cases c3100 : n < 3200
-  · exact chunk_idsg 100 3100 _ st_3100 ok_3100 n h1 (by omega) (by omega)
-  by_cases c3200 : n < 3300
-  · exact chunk_idsg 100 3200 _ st_3200 ok_3200 n h1 (by omega) (by omega)
-  by_cases c3300 : n < 3400
-  · exact chunk_idsg 100 3300 _ st_3300 ok_3300 n h1 (by omega) (by omega)
-  by_cases c3400 : n < 3500
-  · exact chunk_idsg 100 3400 _ st_3400 ok_3400 n h1 (by omega) (by omega)
-  by_cases c3500 : n < 3600
-  · exact chunk_idsg 100 3500 _ st_3500 ok_3500 n h1 (by omega) (by omega)
-  by_cases c3600 : n < 3700
-  · exact chunk_idsg 100 3600 _ st_3600 ok_3600 n h1 (by omega) (by omega)
-  by_cases c3700 : n < 3800
-  · exact chunk_idsg 100 3700 _ st_3700 ok_3700 n h1 (by omega) (by omega)
-  omega
+  by_cases c0 : n < 16
+  · exact chunk_ids3 16 0 _ _ _ _ st_0 t3 t6 t9 checkedWindow0.first checkedWindow0.second checkedWindow0.third n h1 (Nat.zero_le n) c0
+  have g0 : 16 ≤ n := Nat.le_of_not_lt c0
+  clear c0
+  by_cases c1 : n < 32
+  · exact chunk_ids3 16 16 _ _ _ _ t1 t4 t7 t10 checkedWindow1.first checkedWindow1.second checkedWindow1.third n h1 (g0) c1
+  have g1 : 32 ≤ n := Nat.le_of_not_lt c1
+  clear c1 g0
+  by_cases c2 : n < 48
+  · exact chunk_ids3 16 32 _ _ _ _ t2 t5 t8 t11 checkedWindow2.first checkedWindow2.second checkedWindow2.third n h1 (g1) c2
+  have g2 : 48 ≤ n := Nat.le_of_not_lt c2
+  clear c2 g1
+  by_cases c3 : n < 64
+  · exact chunk_ids3 16 48 _ _ _ _ t3 t6 t9 t12 checkedWindow3.first checkedWindow3.second checkedWindow3.third n h1 (g2) c3
+  have g3 : 64 ≤ n := Nat.le_of_not_lt c3
+  clear c3 g2
+  by_cases c4 : n < 80
+  · exact chunk_ids3 16 64 _ _ _ _ t4 t7 t10 t13 checkedWindow4.first checkedWindow4.second checkedWindow4.third n h1 (g3) c4
+  have g4 : 80 ≤ n := Nat.le_of_not_lt c4
+  clear c4 g3
+  by_cases c5 : n < 96
+  · exact chunk_ids3 16 80 _ _ _ _ t5 t8 t11 t14 checkedWindow5.first checkedWindow5.second checkedWindow5.third n h1 (g4) c5
+  have g5 : 96 ≤ n := Nat.le_of_not_lt c5
+  clear c5 g4
+  by_cases c6 : n < 112
+  · exact chunk_ids3 16 96 _ _ _ _ t6 t9 t12 t15 checkedWindow6.first checkedWindow6.second checkedWindow6.third n h1 (g5) c6
+  have g6 : 112 ≤ n := Nat.le_of_not_lt c6
+  clear c6 g5
+  by_cases c7 : n < 128
+  · exact chunk_ids3 16 112 _ _ _ _ t7 t10 t13 t16 checkedWindow7.first checkedWindow7.second checkedWindow7.third n h1 (g6) c7
+  have g7 : 128 ≤ n := Nat.le_of_not_lt c7
+  clear c7 g6
+  by_cases c8 : n < 144
+  · exact chunk_ids3 16 128 _ _ _ _ t8 t11 t14 t17 checkedWindow8.first checkedWindow8.second checkedWindow8.third n h1 (g7) c8
+  have g8 : 144 ≤ n := Nat.le_of_not_lt c8
+  clear c8 g7
+  by_cases c9 : n < 160
+  · exact chunk_ids3 16 144 _ _ _ _ t9 t12 t15 t18 checkedWindow9.first checkedWindow9.second checkedWindow9.third n h1 (g8) c9
+  have g9 : 160 ≤ n := Nat.le_of_not_lt c9
+  clear c9 g8
+  by_cases c10 : n < 176
+  · exact chunk_ids3 16 160 _ _ _ _ t10 t13 t16 t19 checkedWindow10.first checkedWindow10.second checkedWindow10.third n h1 (g9) c10
+  have g10 : 176 ≤ n := Nat.le_of_not_lt c10
+  clear c10 g9
+  by_cases c11 : n < 192
+  · exact chunk_ids3 16 176 _ _ _ _ t11 t14 t17 t20 checkedWindow11.first checkedWindow11.second checkedWindow11.third n h1 (g10) c11
+  have g11 : 192 ≤ n := Nat.le_of_not_lt c11
+  clear c11 g10
+  by_cases c12 : n < 208
+  · exact chunk_ids3 16 192 _ _ _ _ t12 t15 t18 t21 checkedWindow12.first checkedWindow12.second checkedWindow12.third n h1 (g11) c12
+  have g12 : 208 ≤ n := Nat.le_of_not_lt c12
+  clear c12 g11
+  by_cases c13 : n < 224
+  · exact chunk_ids3 16 208 _ _ _ _ t13 t16 t19 t22 checkedWindow13.first checkedWindow13.second checkedWindow13.third n h1 (g12) c13
+  have g13 : 224 ≤ n := Nat.le_of_not_lt c13
+  clear c13 g12
+  by_cases c14 : n < 240
+  · exact chunk_ids3 16 224 _ _ _ _ t14 t17 t20 t23 checkedWindow14.first checkedWindow14.second checkedWindow14.third n h1 (g13) c14
+  have g14 : 240 ≤ n := Nat.le_of_not_lt c14
+  clear c14 g13
+  by_cases c15 : n < 256
+  · exact chunk_ids3 16 240 _ _ _ _ t15 t18 t21 t24 checkedWindow15.first checkedWindow15.second checkedWindow15.third n h1 (g14) c15
+  have g15 : 256 ≤ n := Nat.le_of_not_lt c15
+  clear c15 g14
+  by_cases c16 : n < 272
+  · exact chunk_ids3 16 256 _ _ _ _ t16 t19 t22 t25 checkedWindow16.first checkedWindow16.second checkedWindow16.third n h1 (g15) c16
+  have g16 : 272 ≤ n := Nat.le_of_not_lt c16
+  clear c16 g15
+  by_cases c17 : n < 288
+  · exact chunk_ids3 16 272 _ _ _ _ t17 t20 t23 t26 checkedWindow17.first checkedWindow17.second checkedWindow17.third n h1 (g16) c17
+  have g17 : 288 ≤ n := Nat.le_of_not_lt c17
+  clear c17 g16
+  by_cases c18 : n < 304
+  · exact chunk_ids3 16 288 _ _ _ _ t18 t21 t24 t27 checkedWindow18.first checkedWindow18.second checkedWindow18.third n h1 (g17) c18
+  have g18 : 304 ≤ n := Nat.le_of_not_lt c18
+  clear c18 g17
+  by_cases c19 : n < 320
+  · exact chunk_ids3 16 304 _ _ _ _ t19 t22 t25 t28 checkedWindow19.first checkedWindow19.second checkedWindow19.third n h1 (g18) c19
+  have g19 : 320 ≤ n := Nat.le_of_not_lt c19
+  clear c19 g18
+  by_cases c20 : n < 336
+  · exact chunk_ids3 16 320 _ _ _ _ t20 t23 t26 t29 checkedWindow20.first checkedWindow20.second checkedWindow20.third n h1 (g19) c20
+  have g20 : 336 ≤ n := Nat.le_of_not_lt c20
+  clear c20 g19
+  by_cases c21 : n < 352
+  · exact chunk_ids3 16 336 _ _ _ _ t21 t24 t27 t30 checkedWindow21.first checkedWindow21.second checkedWindow21.third n h1 (g20) c21
+  have g21 : 352 ≤ n := Nat.le_of_not_lt c21
+  clear c21 g20
+  by_cases c22 : n < 368
+  · exact chunk_ids3 16 352 _ _ _ _ t22 t25 t28 t31 checkedWindow22.first checkedWindow22.second checkedWindow22.third n h1 (g21) c22
+  have g22 : 368 ≤ n := Nat.le_of_not_lt c22
+  clear c22 g21
+  by_cases c23 : n < 384
+  · exact chunk_ids3 16 368 _ _ _ _ t23 t26 t29 t32 checkedWindow23.first checkedWindow23.second checkedWindow23.third n h1 (g22) c23
+  have g23 : 384 ≤ n := Nat.le_of_not_lt c23
+  clear c23 g22
+  by_cases c24 : n < 400
+  · exact chunk_ids3 16 384 _ _ _ _ t24 t27 t30 t33 checkedWindow24.first checkedWindow24.second checkedWindow24.third n h1 (g23) c24
+  have g24 : 400 ≤ n := Nat.le_of_not_lt c24
+  clear c24 g23
+  by_cases c25 : n < 416
+  · exact chunk_ids3 16 400 _ _ _ _ t25 t28 t31 t34 checkedWindow25.first checkedWindow25.second checkedWindow25.third n h1 (g24) c25
+  have g25 : 416 ≤ n := Nat.le_of_not_lt c25
+  clear c25 g24
+  by_cases c26 : n < 432
+  · exact chunk_ids3 16 416 _ _ _ _ t26 t29 t32 t35 checkedWindow26.first checkedWindow26.second checkedWindow26.third n h1 (g25) c26
+  have g26 : 432 ≤ n := Nat.le_of_not_lt c26
+  clear c26 g25
+  by_cases c27 : n < 448
+  · exact chunk_ids3 16 432 _ _ _ _ t27 t30 t33 t36 checkedWindow27.first checkedWindow27.second checkedWindow27.third n h1 (g26) c27
+  have g27 : 448 ≤ n := Nat.le_of_not_lt c27
+  clear c27 g26
+  by_cases c28 : n < 464
+  · exact chunk_ids3 16 448 _ _ _ _ t28 t31 t34 t37 checkedWindow28.first checkedWindow28.second checkedWindow28.third n h1 (g27) c28
+  have g28 : 464 ≤ n := Nat.le_of_not_lt c28
+  clear c28 g27
+  by_cases c29 : n < 480
+  · exact chunk_ids3 16 464 _ _ _ _ t29 t32 t35 t38 checkedWindow29.first checkedWindow29.second checkedWindow29.third n h1 (g28) c29
+  have g29 : 480 ≤ n := Nat.le_of_not_lt c29
+  clear c29 g28
+  by_cases c30 : n < 496
+  · exact chunk_ids3 16 480 _ _ _ _ t30 t33 t36 t39 checkedWindow30.first checkedWindow30.second checkedWindow30.third n h1 (g29) c30
+  have g30 : 496 ≤ n := Nat.le_of_not_lt c30
+  clear c30 g29
+  by_cases c31 : n < 512
+  · exact chunk_ids3 16 496 _ _ _ _ t31 t34 t37 t40 checkedWindow31.first checkedWindow31.second checkedWindow31.third n h1 (g30) c31
+  have g31 : 512 ≤ n := Nat.le_of_not_lt c31
+  clear c31 g30
+  by_cases c32 : n < 528
+  · exact chunk_ids3 16 512 _ _ _ _ t32 t35 t38 t41 checkedWindow32.first checkedWindow32.second checkedWindow32.third n h1 (g31) c32
+  have g32 : 528 ≤ n := Nat.le_of_not_lt c32
+  clear c32 g31
+  by_cases c33 : n < 544
+  · exact chunk_ids3 16 528 _ _ _ _ t33 t36 t39 t42 checkedWindow33.first checkedWindow33.second checkedWindow33.third n h1 (g32) c33
+  have g33 : 544 ≤ n := Nat.le_of_not_lt c33
+  clear c33 g32
+  by_cases c34 : n < 560
+  · exact chunk_ids3 16 544 _ _ _ _ t34 t37 t40 t43 checkedWindow34.first checkedWindow34.second checkedWindow34.third n h1 (g33) c34
+  have g34 : 560 ≤ n := Nat.le_of_not_lt c34
+  clear c34 g33
+  by_cases c35 : n < 576
+  · exact chunk_ids3 16 560 _ _ _ _ t35 t38 t41 t44 checkedWindow35.first checkedWindow35.second checkedWindow35.third n h1 (g34) c35
+  have g35 : 576 ≤ n := Nat.le_of_not_lt c35
+  clear c35 g34
+  by_cases c36 : n < 592
+  · exact chunk_ids3 16 576 _ _ _ _ t36 t39 t42 t45 checkedWindow36.first checkedWindow36.second checkedWindow36.third n h1 (g35) c36
+  have g36 : 592 ≤ n := Nat.le_of_not_lt c36
+  clear c36 g35
+  by_cases c37 : n < 608
+  · exact chunk_ids3 16 592 _ _ _ _ t37 t40 t43 t46 checkedWindow37.first checkedWindow37.second checkedWindow37.third n h1 (g36) c37
+  have g37 : 608 ≤ n := Nat.le_of_not_lt c37
+  clear c37 g36
+  by_cases c38 : n < 624
+  · exact chunk_ids3 16 608 _ _ _ _ t38 t41 t44 t47 checkedWindow38.first checkedWindow38.second checkedWindow38.third n h1 (g37) c38
+  have g38 : 624 ≤ n := Nat.le_of_not_lt c38
+  clear c38 g37
+  by_cases c39 : n < 640
+  · exact chunk_ids3 16 624 _ _ _ _ t39 t42 t45 t48 checkedWindow39.first checkedWindow39.second checkedWindow39.third n h1 (g38) c39
+  have g39 : 640 ≤ n := Nat.le_of_not_lt c39
+  clear c39 g38
+  by_cases c40 : n < 656
+  · exact chunk_ids3 16 640 _ _ _ _ t40 t43 t46 t49 checkedWindow40.first checkedWindow40.second checkedWindow40.third n h1 (g39) c40
+  have g40 : 656 ≤ n := Nat.le_of_not_lt c40
+  clear c40 g39
+  by_cases c41 : n < 672
+  · exact chunk_ids3 16 656 _ _ _ _ t41 t44 t47 t50 checkedWindow41.first checkedWindow41.second checkedWindow41.third n h1 (g40) c41
+  have g41 : 672 ≤ n := Nat.le_of_not_lt c41
+  clear c41 g40
+  by_cases c42 : n < 688
+  · exact chunk_ids3 16 672 _ _ _ _ t42 t45 t48 t51 checkedWindow42.first checkedWindow42.second checkedWindow42.third n h1 (g41) c42
+  have g42 : 688 ≤ n := Nat.le_of_not_lt c42
+  clear c42 g41
+  by_cases c43 : n < 704
+  · exact chunk_ids3 16 688 _ _ _ _ t43 t46 t49 t52 checkedWindow43.first checkedWindow43.second checkedWindow43.third n h1 (g42) c43
+  have g43 : 704 ≤ n := Nat.le_of_not_lt c43
+  clear c43 g42
+  by_cases c44 : n < 720
+  · exact chunk_ids3 16 704 _ _ _ _ t44 t47 t50 t53 checkedWindow44.first checkedWindow44.second checkedWindow44.third n h1 (g43) c44
+  have g44 : 720 ≤ n := Nat.le_of_not_lt c44
+  clear c44 g43
+  by_cases c45 : n < 736
+  · exact chunk_ids3 16 720 _ _ _ _ t45 t48 t51 t54 checkedWindow45.first checkedWindow45.second checkedWindow45.third n h1 (g44) c45
+  have g45 : 736 ≤ n := Nat.le_of_not_lt c45
+  clear c45 g44
+  by_cases c46 : n < 752
+  · exact chunk_ids3 16 736 _ _ _ _ t46 t49 t52 t55 checkedWindow46.first checkedWindow46.second checkedWindow46.third n h1 (g45) c46
+  have g46 : 752 ≤ n := Nat.le_of_not_lt c46
+  clear c46 g45
+  by_cases c47 : n < 768
+  · exact chunk_ids3 16 752 _ _ _ _ t47 t50 t53 t56 checkedWindow47.first checkedWindow47.second checkedWindow47.third n h1 (g46) c47
+  have g47 : 768 ≤ n := Nat.le_of_not_lt c47
+  clear c47 g46
+  by_cases c48 : n < 784
+  · exact chunk_ids3 16 768 _ _ _ _ t48 t51 t54 t57 checkedWindow48.first checkedWindow48.second checkedWindow48.third n h1 (g47) c48
+  have g48 : 784 ≤ n := Nat.le_of_not_lt c48
+  clear c48 g47
+  by_cases c49 : n < 800
+  · exact chunk_ids3 16 784 _ _ _ _ t49 t52 t55 t58 checkedWindow49.first checkedWindow49.second checkedWindow49.third n h1 (g48) c49
+  have g49 : 800 ≤ n := Nat.le_of_not_lt c49
+  clear c49 g48
+  by_cases c50 : n < 816
+  · exact chunk_ids3 16 800 _ _ _ _ t50 t53 t56 t59 checkedWindow50.first checkedWindow50.second checkedWindow50.third n h1 (g49) c50
+  have g50 : 816 ≤ n := Nat.le_of_not_lt c50
+  clear c50 g49
+  by_cases c51 : n < 832
+  · exact chunk_ids3 16 816 _ _ _ _ t51 t54 t57 t60 checkedWindow51.first checkedWindow51.second checkedWindow51.third n h1 (g50) c51
+  have g51 : 832 ≤ n := Nat.le_of_not_lt c51
+  clear c51 g50
+  by_cases c52 : n < 848
+  · exact chunk_ids3 16 832 _ _ _ _ t52 t55 t58 t61 checkedWindow52.first checkedWindow52.second checkedWindow52.third n h1 (g51) c52
+  have g52 : 848 ≤ n := Nat.le_of_not_lt c52
+  clear c52 g51
+  by_cases c53 : n < 864
+  · exact chunk_ids3 16 848 _ _ _ _ t53 t56 t59 t62 checkedWindow53.first checkedWindow53.second checkedWindow53.third n h1 (g52) c53
+  have g53 : 864 ≤ n := Nat.le_of_not_lt c53
+  clear c53 g52
+  by_cases c54 : n < 880
+  · exact chunk_ids3 16 864 _ _ _ _ t54 t57 t60 t63 checkedWindow54.first checkedWindow54.second checkedWindow54.third n h1 (g53) c54
+  have g54 : 880 ≤ n := Nat.le_of_not_lt c54
+  clear c54 g53
+  by_cases c55 : n < 896
+  · exact chunk_ids3 16 880 _ _ _ _ t55 t58 t61 t64 checkedWindow55.first checkedWindow55.second checkedWindow55.third n h1 (g54) c55
+  have g55 : 896 ≤ n := Nat.le_of_not_lt c55
+  clear c55 g54
+  by_cases c56 : n < 912
+  · exact chunk_ids3 16 896 _ _ _ _ t56 t59 t62 t65 checkedWindow56.first checkedWindow56.second checkedWindow56.third n h1 (g55) c56
+  have g56 : 912 ≤ n := Nat.le_of_not_lt c56
+  clear c56 g55
+  by_cases c57 : n < 928
+  · exact chunk_ids3 16 912 _ _ _ _ t57 t60 t63 t66 checkedWindow57.first checkedWindow57.second checkedWindow57.third n h1 (g56) c57
+  have g57 : 928 ≤ n := Nat.le_of_not_lt c57
+  clear c57 g56
+  by_cases c58 : n < 944
+  · exact chunk_ids3 16 928 _ _ _ _ t58 t61 t64 t67 checkedWindow58.first checkedWindow58.second checkedWindow58.third n h1 (g57) c58
+  have g58 : 944 ≤ n := Nat.le_of_not_lt c58
+  clear c58 g57
+  by_cases c59 : n < 960
+  · exact chunk_ids3 16 944 _ _ _ _ t59 t62 t65 t68 checkedWindow59.first checkedWindow59.second checkedWindow59.third n h1 (g58) c59
+  have g59 : 960 ≤ n := Nat.le_of_not_lt c59
+  clear c59 g58
+  by_cases c60 : n < 976
+  · exact chunk_ids3 16 960 _ _ _ _ t60 t63 t66 t69 checkedWindow60.first checkedWindow60.second checkedWindow60.third n h1 (g59) c60
+  have g60 : 976 ≤ n := Nat.le_of_not_lt c60
+  clear c60 g59
+  by_cases c61 : n < 992
+  · exact chunk_ids3 16 976 _ _ _ _ t61 t64 t67 t70 checkedWindow61.first checkedWindow61.second checkedWindow61.third n h1 (g60) c61
+  have g61 : 992 ≤ n := Nat.le_of_not_lt c61
+  clear c61 g60
+  by_cases c62 : n < 1008
+  · exact chunk_ids3 16 992 _ _ _ _ t62 t65 t68 t71 checkedWindow62.first checkedWindow62.second checkedWindow62.third n h1 (g61) c62
+  have g62 : 1008 ≤ n := Nat.le_of_not_lt c62
+  clear c62 g61
+  by_cases c63 : n < 1024
+  · exact chunk_ids3 16 1008 _ _ _ _ t63 t66 t69 t72 checkedWindow63.first checkedWindow63.second checkedWindow63.third n h1 (g62) c63
+  have g63 : 1024 ≤ n := Nat.le_of_not_lt c63
+  clear c63 g62
+  by_cases c64 : n < 1040
+  · exact chunk_ids3 16 1024 _ _ _ _ t64 t67 t70 t73 checkedWindow64.first checkedWindow64.second checkedWindow64.third n h1 (g63) c64
+  have g64 : 1040 ≤ n := Nat.le_of_not_lt c64
+  clear c64 g63
+  by_cases c65 : n < 1056
+  · exact chunk_ids3 16 1040 _ _ _ _ t65 t68 t71 t74 checkedWindow65.first checkedWindow65.second checkedWindow65.third n h1 (g64) c65
+  have g65 : 1056 ≤ n := Nat.le_of_not_lt c65
+  clear c65 g64
+  by_cases c66 : n < 1072
+  · exact chunk_ids3 16 1056 _ _ _ _ t66 t69 t72 t75 checkedWindow66.first checkedWindow66.second checkedWindow66.third n h1 (g65) c66
+  have g66 : 1072 ≤ n := Nat.le_of_not_lt c66
+  clear c66 g65
+  by_cases c67 : n < 1088
+  · exact chunk_ids3 16 1072 _ _ _ _ t67 t70 t73 t76 checkedWindow67.first checkedWindow67.second checkedWindow67.third n h1 (g66) c67
+  have g67 : 1088 ≤ n := Nat.le_of_not_lt c67
+  clear c67 g66
+  by_cases c68 : n < 1104
+  · exact chunk_ids3 16 1088 _ _ _ _ t68 t71 t74 t77 checkedWindow68.first checkedWindow68.second checkedWindow68.third n h1 (g67) c68
+  have g68 : 1104 ≤ n := Nat.le_of_not_lt c68
+  clear c68 g67
+  by_cases c69 : n < 1120
+  · exact chunk_ids3 16 1104 _ _ _ _ t69 t72 t75 t78 checkedWindow69.first checkedWindow69.second checkedWindow69.third n h1 (g68) c69
+  have g69 : 1120 ≤ n := Nat.le_of_not_lt c69
+  clear c69 g68
+  by_cases c70 : n < 1136
+  · exact chunk_ids3 16 1120 _ _ _ _ t70 t73 t76 t79 checkedWindow70.first checkedWindow70.second checkedWindow70.third n h1 (g69) c70
+  have g70 : 1136 ≤ n := Nat.le_of_not_lt c70
+  clear c70 g69
+  by_cases c71 : n < 1152
+  · exact chunk_ids3 16 1136 _ _ _ _ t71 t74 t77 t80 checkedWindow71.first checkedWindow71.second checkedWindow71.third n h1 (g70) c71
+  have g71 : 1152 ≤ n := Nat.le_of_not_lt c71
+  clear c71 g70
+  by_cases c72 : n < 1168
+  · exact chunk_ids3 16 1152 _ _ _ _ t72 t75 t78 t81 checkedWindow72.first checkedWindow72.second checkedWindow72.third n h1 (g71) c72
+  have g72 : 1168 ≤ n := Nat.le_of_not_lt c72
+  clear c72 g71
+  by_cases c73 : n < 1184
+  · exact chunk_ids3 16 1168 _ _ _ _ t73 t76 t79 t82 checkedWindow73.first checkedWindow73.second checkedWindow73.third n h1 (g72) c73
+  have g73 : 1184 ≤ n := Nat.le_of_not_lt c73
+  clear c73 g72
+  by_cases c74 : n < 1200
+  · exact chunk_ids3 16 1184 _ _ _ _ t74 t77 t80 t83 checkedWindow74.first checkedWindow74.second checkedWindow74.third n h1 (g73) c74
+  have g74 : 1200 ≤ n := Nat.le_of_not_lt c74
+  clear c74 g73
+  by_cases c75 : n < 1216
+  · exact chunk_ids3 16 1200 _ _ _ _ t75 t78 t81 t84 checkedWindow75.first checkedWindow75.second checkedWindow75.third n h1 (g74) c75
+  have g75 : 1216 ≤ n := Nat.le_of_not_lt c75
+  clear c75 g74
+  by_cases c76 : n < 1232
+  · exact chunk_ids3 16 1216 _ _ _ _ t76 t79 t82 t85 checkedWindow76.first checkedWindow76.second checkedWindow76.third n h1 (g75) c76
+  have g76 : 1232 ≤ n := Nat.le_of_not_lt c76
+  clear c76 g75
+  by_cases c77 : n < 1248
+  · exact chunk_ids3 16 1232 _ _ _ _ t77 t80 t83 t86 checkedWindow77.first checkedWindow77.second checkedWindow77.third n h1 (g76) c77
+  have g77 : 1248 ≤ n := Nat.le_of_not_lt c77
+  clear c77 g76
+  by_cases c78 : n < 1264
+  · exact chunk_ids3 16 1248 _ _ _ _ t78 t81 t84 t87 checkedWindow78.first checkedWindow78.second checkedWindow78.third n h1 (g77) c78
+  have g78 : 1264 ≤ n := Nat.le_of_not_lt c78
+  clear c78 g77
+  by_cases c79 : n < 1280
+  · exact chunk_ids3 16 1264 _ _ _ _ t79 t82 t85 t88 checkedWindow79.first checkedWindow79.second checkedWindow79.third n h1 (g78) c79
+  have g79 : 1280 ≤ n := Nat.le_of_not_lt c79
+  clear c79 g78
+  by_cases c80 : n < 1296
+  · exact chunk_ids3 16 1280 _ _ _ _ t80 t83 t86 t89 checkedWindow80.first checkedWindow80.second checkedWindow80.third n h1 (g79) c80
+  have g80 : 1296 ≤ n := Nat.le_of_not_lt c80
+  clear c80 g79
+  by_cases c81 : n < 1312
+  · exact chunk_ids3 16 1296 _ _ _ _ t81 t84 t87 t90 checkedWindow81.first checkedWindow81.second checkedWindow81.third n h1 (g80) c81
+  have g81 : 1312 ≤ n := Nat.le_of_not_lt c81
+  clear c81 g80
+  by_cases c82 : n < 1328
+  · exact chunk_ids3 16 1312 _ _ _ _ t82 t85 t88 t91 checkedWindow82.first checkedWindow82.second checkedWindow82.third n h1 (g81) c82
+  have g82 : 1328 ≤ n := Nat.le_of_not_lt c82
+  clear c82 g81
+  by_cases c83 : n < 1344
+  · exact chunk_ids3 16 1328 _ _ _ _ t83 t86 t89 t92 checkedWindow83.first checkedWindow83.second checkedWindow83.third n h1 (g82) c83
+  have g83 : 1344 ≤ n := Nat.le_of_not_lt c83
+  clear c83 g82
+  by_cases c84 : n < 1360
+  · exact chunk_ids3 16 1344 _ _ _ _ t84 t87 t90 t93 checkedWindow84.first checkedWindow84.second checkedWindow84.third n h1 (g83) c84
+  have g84 : 1360 ≤ n := Nat.le_of_not_lt c84
+  clear c84 g83
+  by_cases c85 : n < 1376
+  · exact chunk_ids3 16 1360 _ _ _ _ t85 t88 t91 t94 checkedWindow85.first checkedWindow85.second checkedWindow85.third n h1 (g84) c85
+  have g85 : 1376 ≤ n := Nat.le_of_not_lt c85
+  clear c85 g84
+  by_cases c86 : n < 1392
+  · exact chunk_ids3 16 1376 _ _ _ _ t86 t89 t92 t95 checkedWindow86.first checkedWindow86.second checkedWindow86.third n h1 (g85) c86
+  have g86 : 1392 ≤ n := Nat.le_of_not_lt c86
+  clear c86 g85
+  by_cases c87 : n < 1408
+  · exact chunk_ids3 16 1392 _ _ _ _ t87 t90 t93 t96 checkedWindow87.first checkedWindow87.second checkedWindow87.third n h1 (g86) c87
+  have g87 : 1408 ≤ n := Nat.le_of_not_lt c87
+  clear c87 g86
+  by_cases c88 : n < 1424
+  · exact chunk_ids3 16 1408 _ _ _ _ t88 t91 t94 t97 checkedWindow88.first checkedWindow88.second checkedWindow88.third n h1 (g87) c88
+  have g88 : 1424 ≤ n := Nat.le_of_not_lt c88
+  clear c88 g87
+  by_cases c89 : n < 1440
+  · exact chunk_ids3 16 1424 _ _ _ _ t89 t92 t95 t98 checkedWindow89.first checkedWindow89.second checkedWindow89.third n h1 (g88) c89
+  have g89 : 1440 ≤ n := Nat.le_of_not_lt c89
+  clear c89 g88
+  by_cases c90 : n < 1456
+  · exact chunk_ids3 16 1440 _ _ _ _ t90 t93 t96 t99 checkedWindow90.first checkedWindow90.second checkedWindow90.third n h1 (g89) c90
+  have g90 : 1456 ≤ n := Nat.le_of_not_lt c90
+  clear c90 g89
+  by_cases c91 : n < 1472
+  · exact chunk_ids3 16 1456 _ _ _ _ t91 t94 t97 t100 checkedWindow91.first checkedWindow91.second checkedWindow91.third n h1 (g90) c91
+  have g91 : 1472 ≤ n := Nat.le_of_not_lt c91
+  clear c91 g90
+  by_cases c92 : n < 1488
+  · exact chunk_ids3 16 1472 _ _ _ _ t92 t95 t98 t101 checkedWindow92.first checkedWindow92.second checkedWindow92.third n h1 (g91) c92
+  have g92 : 1488 ≤ n := Nat.le_of_not_lt c92
+  clear c92 g91
+  by_cases c93 : n < 1504
+  · exact chunk_ids3 16 1488 _ _ _ _ t93 t96 t99 t102 checkedWindow93.first checkedWindow93.second checkedWindow93.third n h1 (g92) c93
+  have g93 : 1504 ≤ n := Nat.le_of_not_lt c93
+  clear c93 g92
+  by_cases c94 : n < 1520
+  · exact chunk_ids3 16 1504 _ _ _ _ t94 t97 t100 t103 checkedWindow94.first checkedWindow94.second checkedWindow94.third n h1 (g93) c94
+  have g94 : 1520 ≤ n := Nat.le_of_not_lt c94
+  clear c94 g93
+  by_cases c95 : n < 1536
+  · exact chunk_ids3 16 1520 _ _ _ _ t95 t98 t101 t104 checkedWindow95.first checkedWindow95.second checkedWindow95.third n h1 (g94) c95
+  have g95 : 1536 ≤ n := Nat.le_of_not_lt c95
+  clear c95 g94
+  by_cases c96 : n < 1552
+  · exact chunk_ids3 16 1536 _ _ _ _ t96 t99 t102 t105 checkedWindow96.first checkedWindow96.second checkedWindow96.third n h1 (g95) c96
+  have g96 : 1552 ≤ n := Nat.le_of_not_lt c96
+  clear c96 g95
+  by_cases c97 : n < 1568
+  · exact chunk_ids3 16 1552 _ _ _ _ t97 t100 t103 t106 checkedWindow97.first checkedWindow97.second checkedWindow97.third n h1 (g96) c97
+  have g97 : 1568 ≤ n := Nat.le_of_not_lt c97
+  clear c97 g96
+  by_cases c98 : n < 1584
+  · exact chunk_ids3 16 1568 _ _ _ _ t98 t101 t104 t107 checkedWindow98.first checkedWindow98.second checkedWindow98.third n h1 (g97) c98
+  have g98 : 1584 ≤ n := Nat.le_of_not_lt c98
+  clear c98 g97
+  by_cases c99 : n < 1600
+  · exact chunk_ids3 16 1584 _ _ _ _ t99 t102 t105 t108 checkedWindow99.first checkedWindow99.second checkedWindow99.third n h1 (g98) c99
+  have g99 : 1600 ≤ n := Nat.le_of_not_lt c99
+  clear c99 g98
+  by_cases c100 : n < 1616
+  · exact chunk_ids3 16 1600 _ _ _ _ t100 t103 t106 t109 checkedWindow100.first checkedWindow100.second checkedWindow100.third n h1 (g99) c100
+  have g100 : 1616 ≤ n := Nat.le_of_not_lt c100
+  clear c100 g99
+  by_cases c101 : n < 1632
+  · exact chunk_ids3 16 1616 _ _ _ _ t101 t104 t107 t110 checkedWindow101.first checkedWindow101.second checkedWindow101.third n h1 (g100) c101
+  have g101 : 1632 ≤ n := Nat.le_of_not_lt c101
+  clear c101 g100
+  by_cases c102 : n < 1648
+  · exact chunk_ids3 16 1632 _ _ _ _ t102 t105 t108 t111 checkedWindow102.first checkedWindow102.second checkedWindow102.third n h1 (g101) c102
+  have g102 : 1648 ≤ n := Nat.le_of_not_lt c102
+  clear c102 g101
+  by_cases c103 : n < 1664
+  · exact chunk_ids3 16 1648 _ _ _ _ t103 t106 t109 t112 checkedWindow103.first checkedWindow103.second checkedWindow103.third n h1 (g102) c103
+  have g103 : 1664 ≤ n := Nat.le_of_not_lt c103
+  clear c103 g102
+  by_cases c104 : n < 1680
+  · exact chunk_ids3 16 1664 _ _ _ _ t104 t107 t110 t113 checkedWindow104.first checkedWindow104.second checkedWindow104.third n h1 (g103) c104
+  have g104 : 1680 ≤ n := Nat.le_of_not_lt c104
+  clear c104 g103
+  by_cases c105 : n < 1696
+  · exact chunk_ids3 16 1680 _ _ _ _ t105 t108 t111 t114 checkedWindow105.first checkedWindow105.second checkedWindow105.third n h1 (g104) c105
+  have g105 : 1696 ≤ n := Nat.le_of_not_lt c105
+  clear c105 g104
+  by_cases c106 : n < 1712
+  · exact chunk_ids3 16 1696 _ _ _ _ t106 t109 t112 t115 checkedWindow106.first checkedWindow106.second checkedWindow106.third n h1 (g105) c106
+  have g106 : 1712 ≤ n := Nat.le_of_not_lt c106
+  clear c106 g105
+  by_cases c107 : n < 1728
+  · exact chunk_ids3 16 1712 _ _ _ _ t107 t110 t113 t116 checkedWindow107.first checkedWindow107.second checkedWindow107.third n h1 (g106) c107
+  have g107 : 1728 ≤ n := Nat.le_of_not_lt c107
+  clear c107 g106
+  by_cases c108 : n < 1744
+  · exact chunk_ids3 16 1728 _ _ _ _ t108 t111 t114 t117 checkedWindow108.first checkedWindow108.second checkedWindow108.third n h1 (g107) c108
+  have g108 : 1744 ≤ n := Nat.le_of_not_lt c108
+  clear c108 g107
+  by_cases c109 : n < 1760
+  · exact chunk_ids3 16 1744 _ _ _ _ t109 t112 t115 t118 checkedWindow109.first checkedWindow109.second checkedWindow109.third n h1 (g108) c109
+  have g109 : 1760 ≤ n := Nat.le_of_not_lt c109
+  clear c109 g108
+  by_cases c110 : n < 1776
+  · exact chunk_ids3 16 1760 _ _ _ _ t110 t113 t116 t119 checkedWindow110.first checkedWindow110.second checkedWindow110.third n h1 (g109) c110
+  have g110 : 1776 ≤ n := Nat.le_of_not_lt c110
+  clear c110 g109
+  by_cases c111 : n < 1792
+  · exact chunk_ids3 16 1776 _ _ _ _ t111 t114 t117 t120 checkedWindow111.first checkedWindow111.second checkedWindow111.third n h1 (g110) c111
+  have g111 : 1792 ≤ n := Nat.le_of_not_lt c111
+  clear c111 g110
+  by_cases c112 : n < 1808
+  · exact chunk_ids3 16 1792 _ _ _ _ t112 t115 t118 t121 checkedWindow112.first checkedWindow112.second checkedWindow112.third n h1 (g111) c112
+  have g112 : 1808 ≤ n := Nat.le_of_not_lt c112
+  clear c112 g111
+  by_cases c113 : n < 1824
+  · exact chunk_ids3 16 1808 _ _ _ _ t113 t116 t119 t122 checkedWindow113.first checkedWindow113.second checkedWindow113.third n h1 (g112) c113
+  have g113 : 1824 ≤ n := Nat.le_of_not_lt c113
+  clear c113 g112
+  by_cases c114 : n < 1840
+  · exact chunk_ids3 16 1824 _ _ _ _ t114 t117 t120 t123 checkedWindow114.first checkedWindow114.second checkedWindow114.third n h1 (g113) c114
+  have g114 : 1840 ≤ n := Nat.le_of_not_lt c114
+  clear c114 g113
+  by_cases c115 : n < 1856
+  · exact chunk_ids3 16 1840 _ _ _ _ t115 t118 t121 t124 checkedWindow115.first checkedWindow115.second checkedWindow115.third n h1 (g114) c115
+  have g115 : 1856 ≤ n := Nat.le_of_not_lt c115
+  clear c115 g114
+  by_cases c116 : n < 1872
+  · exact chunk_ids3 16 1856 _ _ _ _ t116 t119 t122 t125 checkedWindow116.first checkedWindow116.second checkedWindow116.third n h1 (g115) c116
+  have g116 : 1872 ≤ n := Nat.le_of_not_lt c116
+  clear c116 g115
+  by_cases c117 : n < 1888
+  · exact chunk_ids3 16 1872 _ _ _ _ t117 t120 t123 t126 checkedWindow117.first checkedWindow117.second checkedWindow117.third n h1 (g116) c117
+  have g117 : 1888 ≤ n := Nat.le_of_not_lt c117
+  clear c117 g116
+  by_cases c118 : n < 1904
+  · exact chunk_ids3 16 1888 _ _ _ _ t118 t121 t124 t127 checkedWindow118.first checkedWindow118.second checkedWindow118.third n h1 (g117) c118
+  have g118 : 1904 ≤ n := Nat.le_of_not_lt c118
+  clear c118 g117
+  by_cases c119 : n < 1920
+  · exact chunk_ids3 16 1904 _ _ _ _ t119 t122 t125 t128 checkedWindow119.first checkedWindow119.second checkedWindow119.third n h1 (g118) c119
+  have g119 : 1920 ≤ n := Nat.le_of_not_lt c119
+  clear c119 g118
+  by_cases c120 : n < 1936
+  · exact chunk_ids3 16 1920 _ _ _ _ t120 t123 t126 t129 checkedWindow120.first checkedWindow120.second checkedWindow120.third n h1 (g119) c120
+  have g120 : 1936 ≤ n := Nat.le_of_not_lt c120
+  clear c120 g119
+  by_cases c121 : n < 1952
+  · exact chunk_ids3 16 1936 _ _ _ _ t121 t124 t127 t130 checkedWindow121.first checkedWindow121.second checkedWindow121.third n h1 (g120) c121
+  have g121 : 1952 ≤ n := Nat.le_of_not_lt c121
+  clear c121 g120
+  by_cases c122 : n < 1968
+  · exact chunk_ids3 16 1952 _ _ _ _ t122 t125 t128 t131 checkedWindow122.first checkedWindow122.second checkedWindow122.third n h1 (g121) c122
+  have g122 : 1968 ≤ n := Nat.le_of_not_lt c122
+  clear c122 g121
+  by_cases c123 : n < 1984
+  · exact chunk_ids3 16 1968 _ _ _ _ t123 t126 t129 t132 checkedWindow123.first checkedWindow123.second checkedWindow123.third n h1 (g122) c123
+  have g123 : 1984 ≤ n := Nat.le_of_not_lt c123
+  clear c123 g122
+  by_cases c124 : n < 2000
+  · exact chunk_ids3 16 1984 _ _ _ _ t124 t127 t130 t133 checkedWindow124.first checkedWindow124.second checkedWindow124.third n h1 (g123) c124
+  have g124 : 2000 ≤ n := Nat.le_of_not_lt c124
+  clear c124 g123
+  by_cases c125 : n < 2016
+  · exact chunk_ids3 16 2000 _ _ _ _ t125 t128 t131 t134 checkedWindow125.first checkedWindow125.second checkedWindow125.third n h1 (g124) c125
+  have g125 : 2016 ≤ n := Nat.le_of_not_lt c125
+  clear c125 g124
+  by_cases c126 : n < 2032
+  · exact chunk_ids3 16 2016 _ _ _ _ t126 t129 t132 t135 checkedWindow126.first checkedWindow126.second checkedWindow126.third n h1 (g125) c126
+  have g126 : 2032 ≤ n := Nat.le_of_not_lt c126
+  clear c126 g125
+  by_cases c127 : n < 2048
+  · exact chunk_ids3 16 2032 _ _ _ _ t127 t130 t133 t136 checkedWindow127.first checkedWindow127.second checkedWindow127.third n h1 (g126) c127
+  have g127 : 2048 ≤ n := Nat.le_of_not_lt c127
+  clear c127 g126
+  by_cases c128 : n < 2064
+  · exact chunk_ids3 16 2048 _ _ _ _ t128 t131 t134 t137 checkedWindow128.first checkedWindow128.second checkedWindow128.third n h1 (g127) c128
+  have g128 : 2064 ≤ n := Nat.le_of_not_lt c128
+  clear c128 g127
+  by_cases c129 : n < 2080
+  · exact chunk_ids3 16 2064 _ _ _ _ t129 t132 t135 t138 checkedWindow129.first checkedWindow129.second checkedWindow129.third n h1 (g128) c129
+  have g129 : 2080 ≤ n := Nat.le_of_not_lt c129
+  clear c129 g128
+  by_cases c130 : n < 2096
+  · exact chunk_ids3 16 2080 _ _ _ _ t130 t133 t136 t139 checkedWindow130.first checkedWindow130.second checkedWindow130.third n h1 (g129) c130
+  have g130 : 2096 ≤ n := Nat.le_of_not_lt c130
+  clear c130 g129
+  by_cases c131 : n < 2112
+  · exact chunk_ids3 16 2096 _ _ _ _ t131 t134 t137 t140 checkedWindow131.first checkedWindow131.second checkedWindow131.third n h1 (g130) c131
+  have g131 : 2112 ≤ n := Nat.le_of_not_lt c131
+  clear c131 g130
+  by_cases c132 : n < 2128
+  · exact chunk_ids3 16 2112 _ _ _ _ t132 t135 t138 t141 checkedWindow132.first checkedWindow132.second checkedWindow132.third n h1 (g131) c132
+  have g132 : 2128 ≤ n := Nat.le_of_not_lt c132
+  clear c132 g131
+  by_cases c133 : n < 2144
+  · exact chunk_ids3 16 2128 _ _ _ _ t133 t136 t139 t142 checkedWindow133.first checkedWindow133.second checkedWindow133.third n h1 (g132) c133
+  have g133 : 2144 ≤ n := Nat.le_of_not_lt c133
+  clear c133 g132
+  by_cases c134 : n < 2160
+  · exact chunk_ids3 16 2144 _ _ _ _ t134 t137 t140 t143 checkedWindow134.first checkedWindow134.second checkedWindow134.third n h1 (g133) c134
+  have g134 : 2160 ≤ n := Nat.le_of_not_lt c134
+  clear c134 g133
+  by_cases c135 : n < 2176
+  · exact chunk_ids3 16 2160 _ _ _ _ t135 t138 t141 t144 checkedWindow135.first checkedWindow135.second checkedWindow135.third n h1 (g134) c135
+  have g135 : 2176 ≤ n := Nat.le_of_not_lt c135
+  clear c135 g134
+  by_cases c136 : n < 2192
+  · exact chunk_ids3 16 2176 _ _ _ _ t136 t139 t142 t145 checkedWindow136.first checkedWindow136.second checkedWindow136.third n h1 (g135) c136
+  have g136 : 2192 ≤ n := Nat.le_of_not_lt c136
+  clear c136 g135
+  by_cases c137 : n < 2208
+  · exact chunk_ids3 16 2192 _ _ _ _ t137 t140 t143 t146 checkedWindow137.first checkedWindow137.second checkedWindow137.third n h1 (g136) c137
+  have g137 : 2208 ≤ n := Nat.le_of_not_lt c137
+  clear c137 g136
+  by_cases c138 : n < 2224
+  · exact chunk_ids3 16 2208 _ _ _ _ t138 t141 t144 t147 checkedWindow138.first checkedWindow138.second checkedWindow138.third n h1 (g137) c138
+  have g138 : 2224 ≤ n := Nat.le_of_not_lt c138
+  clear c138 g137
+  by_cases c139 : n < 2240
+  · exact chunk_ids3 16 2224 _ _ _ _ t139 t142 t145 t148 checkedWindow139.first checkedWindow139.second checkedWindow139.third n h1 (g138) c139
+  have g139 : 2240 ≤ n := Nat.le_of_not_lt c139
+  clear c139 g138
+  by_cases c140 : n < 2256
+  · exact chunk_ids3 16 2240 _ _ _ _ t140 t143 t146 t149 checkedWindow140.first checkedWindow140.second checkedWindow140.third n h1 (g139) c140
+  have g140 : 2256 ≤ n := Nat.le_of_not_lt c140
+  clear c140 g139
+  by_cases c141 : n < 2272
+  · exact chunk_ids3 16 2256 _ _ _ _ t141 t144 t147 t150 checkedWindow141.first checkedWindow141.second checkedWindow141.third n h1 (g140) c141
+  have g141 : 2272 ≤ n := Nat.le_of_not_lt c141
+  clear c141 g140
+  by_cases c142 : n < 2288
+  · exact chunk_ids3 16 2272 _ _ _ _ t142 t145 t148 t151 checkedWindow142.first checkedWindow142.second checkedWindow142.third n h1 (g141) c142
+  have g142 : 2288 ≤ n := Nat.le_of_not_lt c142
+  clear c142 g141
+  by_cases c143 : n < 2304
+  · exact chunk_ids3 16 2288 _ _ _ _ t143 t146 t149 t152 checkedWindow143.first checkedWindow143.second checkedWindow143.third n h1 (g142) c143
+  have g143 : 2304 ≤ n := Nat.le_of_not_lt c143
+  clear c143 g142
+  by_cases c144 : n < 2320
+  · exact chunk_ids3 16 2304 _ _ _ _ t144 t147 t150 t153 checkedWindow144.first checkedWindow144.second checkedWindow144.third n h1 (g143) c144
+  have g144 : 2320 ≤ n := Nat.le_of_not_lt c144
+  clear c144 g143
+  by_cases c145 : n < 2336
+  · exact chunk_ids3 16 2320 _ _ _ _ t145 t148 t151 t154 checkedWindow145.first checkedWindow145.second checkedWindow145.third n h1 (g144) c145
+  have g145 : 2336 ≤ n := Nat.le_of_not_lt c145
+  clear c145 g144
+  by_cases c146 : n < 2352
+  · exact chunk_ids3 16 2336 _ _ _ _ t146 t149 t152 t155 checkedWindow146.first checkedWindow146.second checkedWindow146.third n h1 (g145) c146
+  have g146 : 2352 ≤ n := Nat.le_of_not_lt c146
+  clear c146 g145
+  by_cases c147 : n < 2368
+  · exact chunk_ids3 16 2352 _ _ _ _ t147 t150 t153 t156 checkedWindow147.first checkedWindow147.second checkedWindow147.third n h1 (g146) c147
+  have g147 : 2368 ≤ n := Nat.le_of_not_lt c147
+  clear c147 g146
+  by_cases c148 : n < 2384
+  · exact chunk_ids3 16 2368 _ _ _ _ t148 t151 t154 t157 checkedWindow148.first checkedWindow148.second checkedWindow148.third n h1 (g147) c148
+  have g148 : 2384 ≤ n := Nat.le_of_not_lt c148
+  clear c148 g147
+  by_cases c149 : n < 2400
+  · exact chunk_ids3 16 2384 _ _ _ _ t149 t152 t155 t158 checkedWindow149.first checkedWindow149.second checkedWindow149.third n h1 (g148) c149
+  have g149 : 2400 ≤ n := Nat.le_of_not_lt c149
+  clear c149 g148
+  by_cases c150 : n < 2416
+  · exact chunk_ids3 16 2400 _ _ _ _ t150 t153 t156 t159 checkedWindow150.first checkedWindow150.second checkedWindow150.third n h1 (g149) c150
+  have g150 : 2416 ≤ n := Nat.le_of_not_lt c150
+  clear c150 g149
+  by_cases c151 : n < 2432
+  · exact chunk_ids3 16 2416 _ _ _ _ t151 t154 t157 t160 checkedWindow151.first checkedWindow151.second checkedWindow151.third n h1 (g150) c151
+  have g151 : 2432 ≤ n := Nat.le_of_not_lt c151
+  clear c151 g150
+  by_cases c152 : n < 2448
+  · exact chunk_ids3 16 2432 _ _ _ _ t152 t155 t158 t161 checkedWindow152.first checkedWindow152.second checkedWindow152.third n h1 (g151) c152
+  have g152 : 2448 ≤ n := Nat.le_of_not_lt c152
+  clear c152 g151
+  by_cases c153 : n < 2464
+  · exact chunk_ids3 16 2448 _ _ _ _ t153 t156 t159 t162 checkedWindow153.first checkedWindow153.second checkedWindow153.third n h1 (g152) c153
+  have g153 : 2464 ≤ n := Nat.le_of_not_lt c153
+  clear c153 g152
+  by_cases c154 : n < 2480
+  · exact chunk_ids3 16 2464 _ _ _ _ t154 t157 t160 t163 checkedWindow154.first checkedWindow154.second checkedWindow154.third n h1 (g153) c154
+  have g154 : 2480 ≤ n := Nat.le_of_not_lt c154
+  clear c154 g153
+  by_cases c155 : n < 2496
+  · exact chunk_ids3 16 2480 _ _ _ _ t155 t158 t161 t164 checkedWindow155.first checkedWindow155.second checkedWindow155.third n h1 (g154) c155
+  have g155 : 2496 ≤ n := Nat.le_of_not_lt c155
+  clear c155 g154
+  by_cases c156 : n < 2512
+  · exact chunk_ids3 16 2496 _ _ _ _ t156 t159 t162 t165 checkedWindow156.first checkedWindow156.second checkedWindow156.third n h1 (g155) c156
+  have g156 : 2512 ≤ n := Nat.le_of_not_lt c156
+  clear c156 g155
+  by_cases c157 : n < 2528
+  · exact chunk_ids3 16 2512 _ _ _ _ t157 t160 t163 t166 checkedWindow157.first checkedWindow157.second checkedWindow157.third n h1 (g156) c157
+  have g157 : 2528 ≤ n := Nat.le_of_not_lt c157
+  clear c157 g156
+  by_cases c158 : n < 2544
+  · exact chunk_ids3 16 2528 _ _ _ _ t158 t161 t164 t167 checkedWindow158.first checkedWindow158.second checkedWindow158.third n h1 (g157) c158
+  have g158 : 2544 ≤ n := Nat.le_of_not_lt c158
+  clear c158 g157
+  by_cases c159 : n < 2560
+  · exact chunk_ids3 16 2544 _ _ _ _ t159 t162 t165 t168 checkedWindow159.first checkedWindow159.second checkedWindow159.third n h1 (g158) c159
+  have g159 : 2560 ≤ n := Nat.le_of_not_lt c159
+  clear c159 g158
+  by_cases c160 : n < 2576
+  · exact chunk_ids3 16 2560 _ _ _ _ t160 t163 t166 t169 checkedWindow160.first checkedWindow160.second checkedWindow160.third n h1 (g159) c160
+  have g160 : 2576 ≤ n := Nat.le_of_not_lt c160
+  clear c160 g159
+  by_cases c161 : n < 2592
+  · exact chunk_ids3 16 2576 _ _ _ _ t161 t164 t167 t170 checkedWindow161.first checkedWindow161.second checkedWindow161.third n h1 (g160) c161
+  have g161 : 2592 ≤ n := Nat.le_of_not_lt c161
+  clear c161 g160
+  by_cases c162 : n < 2608
+  · exact chunk_ids3 16 2592 _ _ _ _ t162 t165 t168 t171 checkedWindow162.first checkedWindow162.second checkedWindow162.third n h1 (g161) c162
+  have g162 : 2608 ≤ n := Nat.le_of_not_lt c162
+  clear c162 g161
+  by_cases c163 : n < 2624
+  · exact chunk_ids3 16 2608 _ _ _ _ t163 t166 t169 t172 checkedWindow163.first checkedWindow163.second checkedWindow163.third n h1 (g162) c163
+  have g163 : 2624 ≤ n := Nat.le_of_not_lt c163
+  clear c163 g162
+  by_cases c164 : n < 2640
+  · exact chunk_ids3 16 2624 _ _ _ _ t164 t167 t170 t173 checkedWindow164.first checkedWindow164.second checkedWindow164.third n h1 (g163) c164
+  have g164 : 2640 ≤ n := Nat.le_of_not_lt c164
+  clear c164 g163
+  by_cases c165 : n < 2656
+  · exact chunk_ids3 16 2640 _ _ _ _ t165 t168 t171 t174 checkedWindow165.first checkedWindow165.second checkedWindow165.third n h1 (g164) c165
+  have g165 : 2656 ≤ n := Nat.le_of_not_lt c165
+  clear c165 g164
+  by_cases c166 : n < 2672
+  · exact chunk_ids3 16 2656 _ _ _ _ t166 t169 t172 t175 checkedWindow166.first checkedWindow166.second checkedWindow166.third n h1 (g165) c166
+  have g166 : 2672 ≤ n := Nat.le_of_not_lt c166
+  clear c166 g165
+  by_cases c167 : n < 2688
+  · exact chunk_ids3 16 2672 _ _ _ _ t167 t170 t173 t176 checkedWindow167.first checkedWindow167.second checkedWindow167.third n h1 (g166) c167
+  have g167 : 2688 ≤ n := Nat.le_of_not_lt c167
+  clear c167 g166
+  by_cases c168 : n < 2704
+  · exact chunk_ids3 16 2688 _ _ _ _ t168 t171 t174 t177 checkedWindow168.first checkedWindow168.second checkedWindow168.third n h1 (g167) c168
+  have g168 : 2704 ≤ n := Nat.le_of_not_lt c168
+  clear c168 g167
+  by_cases c169 : n < 2720
+  · exact chunk_ids3 16 2704 _ _ _ _ t169 t172 t175 t178 checkedWindow169.first checkedWindow169.second checkedWindow169.third n h1 (g168) c169
+  have g169 : 2720 ≤ n := Nat.le_of_not_lt c169
+  clear c169 g168
+  by_cases c170 : n < 2736
+  · exact chunk_ids3 16 2720 _ _ _ _ t170 t173 t176 t179 checkedWindow170.first checkedWindow170.second checkedWindow170.third n h1 (g169) c170
+  have g170 : 2736 ≤ n := Nat.le_of_not_lt c170
+  clear c170 g169
+  by_cases c171 : n < 2752
+  · exact chunk_ids3 16 2736 _ _ _ _ t171 t174 t177 t180 checkedWindow171.first checkedWindow171.second checkedWindow171.third n h1 (g170) c171
+  have g171 : 2752 ≤ n := Nat.le_of_not_lt c171
+  clear c171 g170
+  by_cases c172 : n < 2768
+  · exact chunk_ids3 16 2752 _ _ _ _ t172 t175 t178 t181 checkedWindow172.first checkedWindow172.second checkedWindow172.third n h1 (g171) c172
+  have g172 : 2768 ≤ n := Nat.le_of_not_lt c172
+  clear c172 g171
+  by_cases c173 : n < 2784
+  · exact chunk_ids3 16 2768 _ _ _ _ t173 t176 t179 t182 checkedWindow173.first checkedWindow173.second checkedWindow173.third n h1 (g172) c173
+  have g173 : 2784 ≤ n := Nat.le_of_not_lt c173
+  clear c173 g172
+  by_cases c174 : n < 2800
+  · exact chunk_ids3 16 2784 _ _ _ _ t174 t177 t180 t183 checkedWindow174.first checkedWindow174.second checkedWindow174.third n h1 (g173) c174
+  have g174 : 2800 ≤ n := Nat.le_of_not_lt c174
+  clear c174 g173
+  by_cases c175 : n < 2816
+  · exact chunk_ids3 16 2800 _ _ _ _ t175 t178 t181 t184 checkedWindow175.first checkedWindow175.second checkedWindow175.third n h1 (g174) c175
+  have g175 : 2816 ≤ n := Nat.le_of_not_lt c175
+  clear c175 g174
+  by_cases c176 : n < 2832
+  · exact chunk_ids3 16 2816 _ _ _ _ t176 t179 t182 t185 checkedWindow176.first checkedWindow176.second checkedWindow176.third n h1 (g175) c176
+  have g176 : 2832 ≤ n := Nat.le_of_not_lt c176
+  clear c176 g175
+  by_cases c177 : n < 2848
+  · exact chunk_ids3 16 2832 _ _ _ _ t177 t180 t183 t186 checkedWindow177.first checkedWindow177.second checkedWindow177.third n h1 (g176) c177
+  have g177 : 2848 ≤ n := Nat.le_of_not_lt c177
+  clear c177 g176
+  by_cases c178 : n < 2864
+  · exact chunk_ids3 16 2848 _ _ _ _ t178 t181 t184 t187 checkedWindow178.first checkedWindow178.second checkedWindow178.third n h1 (g177) c178
+  have g178 : 2864 ≤ n := Nat.le_of_not_lt c178
+  clear c178 g177
+  by_cases c179 : n < 2880
+  · exact chunk_ids3 16 2864 _ _ _ _ t179 t182 t185 t188 checkedWindow179.first checkedWindow179.second checkedWindow179.third n h1 (g178) c179
+  have g179 : 2880 ≤ n := Nat.le_of_not_lt c179
+  clear c179 g178
+  by_cases c180 : n < 2896
+  · exact chunk_ids3 16 2880 _ _ _ _ t180 t183 t186 t189 checkedWindow180.first checkedWindow180.second checkedWindow180.third n h1 (g179) c180
+  have g180 : 2896 ≤ n := Nat.le_of_not_lt c180
+  clear c180 g179
+  by_cases c181 : n < 2912
+  · exact chunk_ids3 16 2896 _ _ _ _ t181 t184 t187 t190 checkedWindow181.first checkedWindow181.second checkedWindow181.third n h1 (g180) c181
+  have g181 : 2912 ≤ n := Nat.le_of_not_lt c181
+  clear c181 g180
+  by_cases c182 : n < 2928
+  · exact chunk_ids3 16 2912 _ _ _ _ t182 t185 t188 t191 checkedWindow182.first checkedWindow182.second checkedWindow182.third n h1 (g181) c182
+  have g182 : 2928 ≤ n := Nat.le_of_not_lt c182
+  clear c182 g181
+  by_cases c183 : n < 2944
+  · exact chunk_ids3 16 2928 _ _ _ _ t183 t186 t189 t192 checkedWindow183.first checkedWindow183.second checkedWindow183.third n h1 (g182) c183
+  have g183 : 2944 ≤ n := Nat.le_of_not_lt c183
+  clear c183 g182
+  by_cases c184 : n < 2960
+  · exact chunk_ids3 16 2944 _ _ _ _ t184 t187 t190 t193 checkedWindow184.first checkedWindow184.second checkedWindow184.third n h1 (g183) c184
+  have g184 : 2960 ≤ n := Nat.le_of_not_lt c184
+  clear c184 g183
+  by_cases c185 : n < 2976
+  · exact chunk_ids3 16 2960 _ _ _ _ t185 t188 t191 t194 checkedWindow185.first checkedWindow185.second checkedWindow185.third n h1 (g184) c185
+  have g185 : 2976 ≤ n := Nat.le_of_not_lt c185
+  clear c185 g184
+  by_cases c186 : n < 2992
+  · exact chunk_ids3 16 2976 _ _ _ _ t186 t189 t192 t195 checkedWindow186.first checkedWindow186.second checkedWindow186.third n h1 (g185) c186
+  have g186 : 2992 ≤ n := Nat.le_of_not_lt c186
+  clear c186 g185
+  by_cases c187 : n < 3008
+  · exact chunk_ids3 16 2992 _ _ _ _ t187 t190 t193 t196 checkedWindow187.first checkedWindow187.second checkedWindow187.third n h1 (g186) c187
+  have g187 : 3008 ≤ n := Nat.le_of_not_lt c187
+  clear c187 g186
+  by_cases c188 : n < 3024
+  · exact chunk_ids3 16 3008 _ _ _ _ t188 t191 t194 t197 checkedWindow188.first checkedWindow188.second checkedWindow188.third n h1 (g187) c188
+  have g188 : 3024 ≤ n := Nat.le_of_not_lt c188
+  clear c188 g187
+  by_cases c189 : n < 3040
+  · exact chunk_ids3 16 3024 _ _ _ _ t189 t192 t195 t198 checkedWindow189.first checkedWindow189.second checkedWindow189.third n h1 (g188) c189
+  have g189 : 3040 ≤ n := Nat.le_of_not_lt c189
+  clear c189 g188
+  by_cases c190 : n < 3056
+  · exact chunk_ids3 16 3040 _ _ _ _ t190 t193 t196 t199 checkedWindow190.first checkedWindow190.second checkedWindow190.third n h1 (g189) c190
+  have g190 : 3056 ≤ n := Nat.le_of_not_lt c190
+  clear c190 g189
+  by_cases c191 : n < 3072
+  · exact chunk_ids3 16 3056 _ _ _ _ t191 t194 t197 t200 checkedWindow191.first checkedWindow191.second checkedWindow191.third n h1 (g190) c191
+  have g191 : 3072 ≤ n := Nat.le_of_not_lt c191
+  clear c191 g190
+  by_cases c192 : n < 3088
+  · exact chunk_ids3 16 3072 _ _ _ _ t192 t195 t198 t201 checkedWindow192.first checkedWindow192.second checkedWindow192.third n h1 (g191) c192
+  have g192 : 3088 ≤ n := Nat.le_of_not_lt c192
+  clear c192 g191
+  by_cases c193 : n < 3104
+  · exact chunk_ids3 16 3088 _ _ _ _ t193 t196 t199 t202 checkedWindow193.first checkedWindow193.second checkedWindow193.third n h1 (g192) c193
+  have g193 : 3104 ≤ n := Nat.le_of_not_lt c193
+  clear c193 g192
+  by_cases c194 : n < 3120
+  · exact chunk_ids3 16 3104 _ _ _ _ t194 t197 t200 t203 checkedWindow194.first checkedWindow194.second checkedWindow194.third n h1 (g193) c194
+  have g194 : 3120 ≤ n := Nat.le_of_not_lt c194
+  clear c194 g193
+  by_cases c195 : n < 3136
+  · exact chunk_ids3 16 3120 _ _ _ _ t195 t198 t201 t204 checkedWindow195.first checkedWindow195.second checkedWindow195.third n h1 (g194) c195
+  have g195 : 3136 ≤ n := Nat.le_of_not_lt c195
+  clear c195 g194
+  by_cases c196 : n < 3152
+  · exact chunk_ids3 16 3136 _ _ _ _ t196 t199 t202 t205 checkedWindow196.first checkedWindow196.second checkedWindow196.third n h1 (g195) c196
+  have g196 : 3152 ≤ n := Nat.le_of_not_lt c196
+  clear c196 g195
+  by_cases c197 : n < 3168
+  · exact chunk_ids3 16 3152 _ _ _ _ t197 t200 t203 t206 checkedWindow197.first checkedWindow197.second checkedWindow197.third n h1 (g196) c197
+  have g197 : 3168 ≤ n := Nat.le_of_not_lt c197
+  clear c197 g196
+  by_cases c198 : n < 3184
+  · exact chunk_ids3 16 3168 _ _ _ _ t198 t201 t204 t207 checkedWindow198.first checkedWindow198.second checkedWindow198.third n h1 (g197) c198
+  have g198 : 3184 ≤ n := Nat.le_of_not_lt c198
+  clear c198 g197
+  by_cases c199 : n < 3200
+  · exact chunk_ids3 16 3184 _ _ _ _ t199 t202 t205 t208 checkedWindow199.first checkedWindow199.second checkedWindow199.third n h1 (g198) c199
+  have g199 : 3200 ≤ n := Nat.le_of_not_lt c199
+  clear c199 g198
+  by_cases c200 : n < 3216
+  · exact chunk_ids3 16 3200 _ _ _ _ t200 t203 t206 t209 checkedWindow200.first checkedWindow200.second checkedWindow200.third n h1 (g199) c200
+  have g200 : 3216 ≤ n := Nat.le_of_not_lt c200
+  clear c200 g199
+  by_cases c201 : n < 3232
+  · exact chunk_ids3 16 3216 _ _ _ _ t201 t204 t207 t210 checkedWindow201.first checkedWindow201.second checkedWindow201.third n h1 (g200) c201
+  have g201 : 3232 ≤ n := Nat.le_of_not_lt c201
+  clear c201 g200
+  by_cases c202 : n < 3248
+  · exact chunk_ids3 16 3232 _ _ _ _ t202 t205 t208 t211 checkedWindow202.first checkedWindow202.second checkedWindow202.third n h1 (g201) c202
+  have g202 : 3248 ≤ n := Nat.le_of_not_lt c202
+  clear c202 g201
+  by_cases c203 : n < 3264
+  · exact chunk_ids3 16 3248 _ _ _ _ t203 t206 t209 t212 checkedWindow203.first checkedWindow203.second checkedWindow203.third n h1 (g202) c203
+  have g203 : 3264 ≤ n := Nat.le_of_not_lt c203
+  clear c203 g202
+  by_cases c204 : n < 3280
+  · exact chunk_ids3 16 3264 _ _ _ _ t204 t207 t210 t213 checkedWindow204.first checkedWindow204.second checkedWindow204.third n h1 (g203) c204
+  have g204 : 3280 ≤ n := Nat.le_of_not_lt c204
+  clear c204 g203
+  by_cases c205 : n < 3296
+  · exact chunk_ids3 16 3280 _ _ _ _ t205 t208 t211 t214 checkedWindow205.first checkedWindow205.second checkedWindow205.third n h1 (g204) c205
+  have g205 : 3296 ≤ n := Nat.le_of_not_lt c205
+  clear c205 g204
+  by_cases c206 : n < 3312
+  · exact chunk_ids3 16 3296 _ _ _ _ t206 t209 t212 t215 checkedWindow206.first checkedWindow206.second checkedWindow206.third n h1 (g205) c206
+  have g206 : 3312 ≤ n := Nat.le_of_not_lt c206
+  clear c206 g205
+  by_cases c207 : n < 3328
+  · exact chunk_ids3 16 3312 _ _ _ _ t207 t210 t213 t216 checkedWindow207.first checkedWindow207.second checkedWindow207.third n h1 (g206) c207
+  have g207 : 3328 ≤ n := Nat.le_of_not_lt c207
+  clear c207 g206
+  by_cases c208 : n < 3344
+  · exact chunk_ids3 16 3328 _ _ _ _ t208 t211 t214 t217 checkedWindow208.first checkedWindow208.second checkedWindow208.third n h1 (g207) c208
+  have g208 : 3344 ≤ n := Nat.le_of_not_lt c208
+  clear c208 g207
+  by_cases c209 : n < 3360
+  · exact chunk_ids3 16 3344 _ _ _ _ t209 t212 t215 t218 checkedWindow209.first checkedWindow209.second checkedWindow209.third n h1 (g208) c209
+  have g209 : 3360 ≤ n := Nat.le_of_not_lt c209
+  clear c209 g208
+  by_cases c210 : n < 3376
+  · exact chunk_ids3 16 3360 _ _ _ _ t210 t213 t216 t219 checkedWindow210.first checkedWindow210.second checkedWindow210.third n h1 (g209) c210
+  have g210 : 3376 ≤ n := Nat.le_of_not_lt c210
+  clear c210 g209
+  by_cases c211 : n < 3392
+  · exact chunk_ids3 16 3376 _ _ _ _ t211 t214 t217 t220 checkedWindow211.first checkedWindow211.second checkedWindow211.third n h1 (g210) c211
+  have g211 : 3392 ≤ n := Nat.le_of_not_lt c211
+  clear c211 g210
+  by_cases c212 : n < 3408
+  · exact chunk_ids3 16 3392 _ _ _ _ t212 t215 t218 t221 checkedWindow212.first checkedWindow212.second checkedWindow212.third n h1 (g211) c212
+  have g212 : 3408 ≤ n := Nat.le_of_not_lt c212
+  clear c212 g211
+  by_cases c213 : n < 3424
+  · exact chunk_ids3 16 3408 _ _ _ _ t213 t216 t219 t222 checkedWindow213.first checkedWindow213.second checkedWindow213.third n h1 (g212) c213
+  have g213 : 3424 ≤ n := Nat.le_of_not_lt c213
+  clear c213 g212
+  by_cases c214 : n < 3440
+  · exact chunk_ids3 16 3424 _ _ _ _ t214 t217 t220 t223 checkedWindow214.first checkedWindow214.second checkedWindow214.third n h1 (g213) c214
+  have g214 : 3440 ≤ n := Nat.le_of_not_lt c214
+  clear c214 g213
+  by_cases c215 : n < 3456
+  · exact chunk_ids3 16 3440 _ _ _ _ t215 t218 t221 t224 checkedWindow215.first checkedWindow215.second checkedWindow215.third n h1 (g214) c215
+  have g215 : 3456 ≤ n := Nat.le_of_not_lt c215
+  clear c215 g214
+  by_cases c216 : n < 3472
+  · exact chunk_ids3 16 3456 _ _ _ _ t216 t219 t222 t225 checkedWindow216.first checkedWindow216.second checkedWindow216.third n h1 (g215) c216
+  have g216 : 3472 ≤ n := Nat.le_of_not_lt c216
+  clear c216 g215
+  by_cases c217 : n < 3488
+  · exact chunk_ids3 16 3472 _ _ _ _ t217 t220 t223 t226 checkedWindow217.first checkedWindow217.second checkedWindow217.third n h1 (g216) c217
+  have g217 : 3488 ≤ n := Nat.le_of_not_lt c217
+  clear c217 g216
+  by_cases c218 : n < 3504
+  · exact chunk_ids3 16 3488 _ _ _ _ t218 t221 t224 t227 checkedWindow218.first checkedWindow218.second checkedWindow218.third n h1 (g217) c218
+  have g218 : 3504 ≤ n := Nat.le_of_not_lt c218
+  clear c218 g217
+  by_cases c219 : n < 3520
+  · exact chunk_ids3 16 3504 _ _ _ _ t219 t222 t225 t228 checkedWindow219.first checkedWindow219.second checkedWindow219.third n h1 (g218) c219
+  have g219 : 3520 ≤ n := Nat.le_of_not_lt c219
+  clear c219 g218
+  by_cases c220 : n < 3536
+  · exact chunk_ids3 16 3520 _ _ _ _ t220 t223 t226 t229 checkedWindow220.first checkedWindow220.second checkedWindow220.third n h1 (g219) c220
+  have g220 : 3536 ≤ n := Nat.le_of_not_lt c220
+  clear c220 g219
+  by_cases c221 : n < 3552
+  · exact chunk_ids3 16 3536 _ _ _ _ t221 t224 t227 t230 checkedWindow221.first checkedWindow221.second checkedWindow221.third n h1 (g220) c221
+  have g221 : 3552 ≤ n := Nat.le_of_not_lt c221
+  clear c221 g220
+  by_cases c222 : n < 3568
+  · exact chunk_ids3 16 3552 _ _ _ _ t222 t225 t228 t231 checkedWindow222.first checkedWindow222.second checkedWindow222.third n h1 (g221) c222
+  have g222 : 3568 ≤ n := Nat.le_of_not_lt c222
+  clear c222 g221
+  by_cases c223 : n < 3584
+  · exact chunk_ids3 16 3568 _ _ _ _ t223 t226 t229 t232 checkedWindow223.first checkedWindow223.second checkedWindow223.third n h1 (g222) c223
+  have g223 : 3584 ≤ n := Nat.le_of_not_lt c223
+  clear c223 g222
+  by_cases c224 : n < 3600
+  · exact chunk_ids3 16 3584 _ _ _ _ t224 t227 t230 t233 checkedWindow224.first checkedWindow224.second checkedWindow224.third n h1 (g223) c224
+  have g224 : 3600 ≤ n := Nat.le_of_not_lt c224
+  clear c224 g223
+  by_cases c225 : n < 3616
+  · exact chunk_ids3 16 3600 _ _ _ _ t225 t228 t231 t234 checkedWindow225.first checkedWindow225.second checkedWindow225.third n h1 (g224) c225
+  have g225 : 3616 ≤ n := Nat.le_of_not_lt c225
+  clear c225 g224
+  by_cases c226 : n < 3632
+  · exact chunk_ids3 16 3616 _ _ _ _ t226 t229 t232 t235 checkedWindow226.first checkedWindow226.second checkedWindow226.third n h1 (g225) c226
+  have g226 : 3632 ≤ n := Nat.le_of_not_lt c226
+  clear c226 g225
+  by_cases c227 : n < 3648
+  · exact chunk_ids3 16 3632 _ _ _ _ t227 t230 t233 t236 checkedWindow227.first checkedWindow227.second checkedWindow227.third n h1 (g226) c227
+  have g227 : 3648 ≤ n := Nat.le_of_not_lt c227
+  clear c227 g226
+  by_cases c228 : n < 3664
+  · exact chunk_ids3 16 3648 _ _ _ _ t228 t231 t234 t237 checkedWindow228.first checkedWindow228.second checkedWindow228.third n h1 (g227) c228
+  have g228 : 3664 ≤ n := Nat.le_of_not_lt c228
+  clear c228 g227
+  by_cases c229 : n < 3680
+  · exact chunk_ids3 16 3664 _ _ _ _ t229 t232 t235 t238 checkedWindow229.first checkedWindow229.second checkedWindow229.third n h1 (g228) c229
+  have g229 : 3680 ≤ n := Nat.le_of_not_lt c229
+  clear c229 g228
+  by_cases c230 : n < 3696
+  · exact chunk_ids3 16 3680 _ _ _ _ t230 t233 t236 t239 checkedWindow230.first checkedWindow230.second checkedWindow230.third n h1 (g229) c230
+  have g230 : 3696 ≤ n := Nat.le_of_not_lt c230
+  clear c230 g229
+  by_cases c231 : n < 3712
+  · exact chunk_ids3 16 3696 _ _ _ _ t231 t234 t237 t240 checkedWindow231.first checkedWindow231.second checkedWindow231.third n h1 (g230) c231
+  have g231 : 3712 ≤ n := Nat.le_of_not_lt c231
+  clear c231 g230
+  by_cases c232 : n < 3728
+  · exact chunk_ids3 16 3712 _ _ _ _ t232 t235 t238 t241 checkedWindow232.first checkedWindow232.second checkedWindow232.third n h1 (g231) c232
+  have g232 : 3728 ≤ n := Nat.le_of_not_lt c232
+  clear c232 g231
+  by_cases c233 : n < 3744
+  · exact chunk_ids3 16 3728 _ _ _ _ t233 t236 t239 t242 checkedWindow233.first checkedWindow233.second checkedWindow233.third n h1 (g232) c233
+  have g233 : 3744 ≤ n := Nat.le_of_not_lt c233
+  clear c233 g232
+  by_cases c234 : n < 3760
+  · exact chunk_ids3 16 3744 _ _ _ _ t234 t237 t240 t243 checkedWindow234.first checkedWindow234.second checkedWindow234.third n h1 (g233) c234
+  have g234 : 3760 ≤ n := Nat.le_of_not_lt c234
+  clear c234 g233
+  by_cases c235 : n < 3776
+  · exact chunk_ids3 16 3760 _ _ _ _ t235 t238 t241 t244 checkedWindow235.first checkedWindow235.second checkedWindow235.third n h1 (g234) c235
+  have g235 : 3776 ≤ n := Nat.le_of_not_lt c235
+  clear c235 g234
+  exact chunk_ids3 16 3776 _ _ _ _ t236 t239 t242 t245 checkedWindow236.first checkedWindow236.second checkedWindow236.third n h1 (g235) h2
 
-/-- state at time 3500 -/
-def s0 : S3 := (S3.mk ckg35.1 ckre35.1 ckrd35.1)
+def s0 : S3 := iter3 12 3488 c218.1
 
-lemma st_s0 : st 3500 = s0 := st_3500
+set_option maxRecDepth 1000000 in
+set_option maxHeartbeats 0 in
+lemma st_s0 : st 3500 = s0 := by
+  have h := st_add 12 3488
+  rw [t218] at h
+  exact h
 
 /-- Unpack the sorted binary positions of a finite part of a mask. Each
 list entry counts the zero bits since the previous one. -/
@@ -4981,7 +8832,7 @@ def active44 : {n : ℕ // n = maskPieces [
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-def mG4 : {n : ℕ // n = trif 1301 ^^^ (active144.1 ||| active100.1 ||| active28.1 ||| active44.1)} := ⟨_, by conv => rhs; whnf⟩
+def mG4 : {n : ℕ // n = cachedTriangle.1 ^^^ (active144.1 ||| active100.1 ||| active28.1 ||| active44.1)} := ⟨_, by conv => rhs; whnf⟩
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
@@ -5001,183 +8852,803 @@ def mG44 : {n : ℕ // n = mG4.1 ||| active44.1} := ⟨_, by conv => rhs; whnf�
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-def mN4 : {n : ℕ // n = trif 1301 ^^^ (readers (trif 1301 ^^^ mG4.1) &&& trif 1301)} := ⟨_, by conv => rhs; whnf⟩
+def mN4 : {n : ℕ // n = cachedTriangle.1 ^^^ (readers (cachedTriangle.1 ^^^ mG4.1) &&& cachedTriangle.1)} := ⟨_, by conv => rhs; whnf⟩
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-def mN144 : {n : ℕ // n = trif 1301 ^^^ (readers (trif 1301 ^^^ mG144.1) &&& trif 1301)} := ⟨_, by conv => rhs; whnf⟩
+def mN144 : {n : ℕ // n = cachedTriangle.1 ^^^ (readers (cachedTriangle.1 ^^^ mG144.1) &&& cachedTriangle.1)} := ⟨_, by conv => rhs; whnf⟩
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-def mN100 : {n : ℕ // n = trif 1301 ^^^ (readers (trif 1301 ^^^ mG100.1) &&& trif 1301)} := ⟨_, by conv => rhs; whnf⟩
+def mN100 : {n : ℕ // n = cachedTriangle.1 ^^^ (readers (cachedTriangle.1 ^^^ mG100.1) &&& cachedTriangle.1)} := ⟨_, by conv => rhs; whnf⟩
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-def mN28 : {n : ℕ // n = trif 1301 ^^^ (readers (trif 1301 ^^^ mG28.1) &&& trif 1301)} := ⟨_, by conv => rhs; whnf⟩
+def mN28 : {n : ℕ // n = cachedTriangle.1 ^^^ (readers (cachedTriangle.1 ^^^ mG28.1) &&& cachedTriangle.1)} := ⟨_, by conv => rhs; whnf⟩
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-def mN44 : {n : ℕ // n = trif 1301 ^^^ (readers (trif 1301 ^^^ mG44.1) &&& trif 1301)} := ⟨_, by conv => rhs; whnf⟩
+def mN44 : {n : ℕ // n = cachedTriangle.1 ^^^ (readers (cachedTriangle.1 ^^^ mG44.1) &&& cachedTriangle.1)} := ⟨_, by conv => rhs; whnf⟩
 
-/-- Check a bounded block against a periodicity mask from a concrete state. -/
-def periodBlock (d c t mask : ℕ) (s : S3) : Prop :=
-  ∀ j < d, ((iter3 j t s).g ^^^ (iter3 (j+c) t s).g) &&& mask = 0
+/-- Compare two trajectories from the nearest certified checkpoints, using at most 30 updates for either endpoint. -/
+def maskWindow (d ra rb ta tb M : ℕ) (sa sb : S3) : Prop :=
+  ∀ j < d, ((iter3 (ra+j) ta sa).g ^^^ (iter3 (rb+j) tb sb).g) &&& M = 0
 
-lemma period_from_block (d c t mask : ℕ) (s : S3)
-    (hs : st t = s) (h : periodBlock d c t mask s) (j : ℕ) (hj : j < d) :
-    (G (t+j) ^^^ G (t+j+c)) &&& mask = 0 := by
-  rw [G_iter t j s hs, Nat.add_assoc, G_iter t (j+c) s hs]
+lemma window_sound (d ra rb ta tb M : ℕ) (sa sb : S3) (ha : st ta = sa) (hb : st tb = sb)
+    (h : maskWindow d ra rb ta tb M sa sb) (j : ℕ) (hj : j < d) :
+    (G (ta+(ra+j)) ^^^ G (tb+(rb+j))) &&& M = 0 := by
+  rw [G_iter ta (ra+j) sa ha, G_iter tb (rb+j) sb hb]
   exact h j hj
 
-set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-lemma bp4_0 : periodBlock 100 4 3500 mG4.1 (S3.mk ckg35.1 ckre35.1 ckrd35.1) := by
-  unfold periodBlock
+def period4_0 : maskWindow 16 12 0 3488 3504 mG4.1 c218.1 c219.1 := by
+  unfold maskWindow
   decide +kernel
 
-set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-lemma bp4_100 : periodBlock 100 4 3600 mG4.1 (S3.mk ckg36.1 ckre36.1 ckrd36.1) := by
-  unfold periodBlock
+def period4_16 : maskWindow 16 12 0 3504 3520 mG4.1 c219.1 c220.1 := by
+  unfold maskWindow
   decide +kernel
 
-set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-lemma bp4_200 : periodBlock 89 4 3700 mG4.1 (S3.mk ckg37.1 ckre37.1 ckrd37.1) := by
-  unfold periodBlock
+def period4_32 : maskWindow 16 12 0 3520 3536 mG4.1 c220.1 c221.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_48 : maskWindow 16 12 0 3536 3552 mG4.1 c221.1 c222.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_64 : maskWindow 16 12 0 3552 3568 mG4.1 c222.1 c223.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_80 : maskWindow 16 12 0 3568 3584 mG4.1 c223.1 c224.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_96 : maskWindow 16 12 0 3584 3600 mG4.1 c224.1 c225.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_112 : maskWindow 16 12 0 3600 3616 mG4.1 c225.1 c226.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_128 : maskWindow 16 12 0 3616 3632 mG4.1 c226.1 c227.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_144 : maskWindow 16 12 0 3632 3648 mG4.1 c227.1 c228.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_160 : maskWindow 16 12 0 3648 3664 mG4.1 c228.1 c229.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_176 : maskWindow 16 12 0 3664 3680 mG4.1 c229.1 c230.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_192 : maskWindow 16 12 0 3680 3696 mG4.1 c230.1 c231.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_208 : maskWindow 16 12 0 3696 3712 mG4.1 c231.1 c232.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_224 : maskWindow 16 12 0 3712 3728 mG4.1 c232.1 c233.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_240 : maskWindow 16 12 0 3728 3744 mG4.1 c233.1 c234.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_256 : maskWindow 16 12 0 3744 3760 mG4.1 c234.1 c235.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_272 : maskWindow 16 12 0 3760 3776 mG4.1 c235.1 c236.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period4_288 : maskWindow 1 12 0 3776 3792 mG4.1 c236.1 c237.1 := by
+  unfold maskWindow
   decide +kernel
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
 lemma allp4 (k : ℕ) (hk : k < 289) : ((iter3 k 3500 s0).g ^^^ (iter3 (k+4) 3500 s0).g) &&& mG4.1 = 0 := by
-  rw [← G_iter 3500 k s0 st_s0, ← G_iter 3500 (k+4) s0 st_s0, ← Nat.add_assoc]
-  by_cases h0 : k < 100
-  · have he := period_from_block 100 4 3500 mG4.1 _ st_3500 bp4_0 (k-0) (by omega)
-    have eq : 3500+(k-0)=3500+k := by omega
-    rwa [eq] at he
-  by_cases h100 : k < 200
-  · have he := period_from_block 100 4 3600 mG4.1 _ st_3600 bp4_100 (k-100) (by omega)
-    have eq : 3600+(k-100)=3500+k := by omega
-    rwa [eq] at he
-  have he := period_from_block 89 4 3700 mG4.1 _ st_3700 bp4_200 (k-200) (by omega)
-  have eq : 3700+(k-200)=3500+k := by omega
-  rwa [eq] at he
+  rw [← G_iter 3500 k s0 st_s0, ← G_iter 3500 (k+4) s0 st_s0]
+  by_cases bound0 : k < 16
+  · have he := window_sound 16 12 0 3488 3504 mG4.1 _ _ t218 t219 period4_0 (k-0) (by omega)
+    have ha : 3488+(12+(k-0)) = 3500+k := by omega
+    have hb : 3504+(0+(k-0)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound16 : k < 32
+  · have he := window_sound 16 12 0 3504 3520 mG4.1 _ _ t219 t220 period4_16 (k-16) (by omega)
+    have ha : 3504+(12+(k-16)) = 3500+k := by omega
+    have hb : 3520+(0+(k-16)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound32 : k < 48
+  · have he := window_sound 16 12 0 3520 3536 mG4.1 _ _ t220 t221 period4_32 (k-32) (by omega)
+    have ha : 3520+(12+(k-32)) = 3500+k := by omega
+    have hb : 3536+(0+(k-32)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound48 : k < 64
+  · have he := window_sound 16 12 0 3536 3552 mG4.1 _ _ t221 t222 period4_48 (k-48) (by omega)
+    have ha : 3536+(12+(k-48)) = 3500+k := by omega
+    have hb : 3552+(0+(k-48)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound64 : k < 80
+  · have he := window_sound 16 12 0 3552 3568 mG4.1 _ _ t222 t223 period4_64 (k-64) (by omega)
+    have ha : 3552+(12+(k-64)) = 3500+k := by omega
+    have hb : 3568+(0+(k-64)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound80 : k < 96
+  · have he := window_sound 16 12 0 3568 3584 mG4.1 _ _ t223 t224 period4_80 (k-80) (by omega)
+    have ha : 3568+(12+(k-80)) = 3500+k := by omega
+    have hb : 3584+(0+(k-80)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound96 : k < 112
+  · have he := window_sound 16 12 0 3584 3600 mG4.1 _ _ t224 t225 period4_96 (k-96) (by omega)
+    have ha : 3584+(12+(k-96)) = 3500+k := by omega
+    have hb : 3600+(0+(k-96)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound112 : k < 128
+  · have he := window_sound 16 12 0 3600 3616 mG4.1 _ _ t225 t226 period4_112 (k-112) (by omega)
+    have ha : 3600+(12+(k-112)) = 3500+k := by omega
+    have hb : 3616+(0+(k-112)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound128 : k < 144
+  · have he := window_sound 16 12 0 3616 3632 mG4.1 _ _ t226 t227 period4_128 (k-128) (by omega)
+    have ha : 3616+(12+(k-128)) = 3500+k := by omega
+    have hb : 3632+(0+(k-128)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound144 : k < 160
+  · have he := window_sound 16 12 0 3632 3648 mG4.1 _ _ t227 t228 period4_144 (k-144) (by omega)
+    have ha : 3632+(12+(k-144)) = 3500+k := by omega
+    have hb : 3648+(0+(k-144)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound160 : k < 176
+  · have he := window_sound 16 12 0 3648 3664 mG4.1 _ _ t228 t229 period4_160 (k-160) (by omega)
+    have ha : 3648+(12+(k-160)) = 3500+k := by omega
+    have hb : 3664+(0+(k-160)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound176 : k < 192
+  · have he := window_sound 16 12 0 3664 3680 mG4.1 _ _ t229 t230 period4_176 (k-176) (by omega)
+    have ha : 3664+(12+(k-176)) = 3500+k := by omega
+    have hb : 3680+(0+(k-176)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound192 : k < 208
+  · have he := window_sound 16 12 0 3680 3696 mG4.1 _ _ t230 t231 period4_192 (k-192) (by omega)
+    have ha : 3680+(12+(k-192)) = 3500+k := by omega
+    have hb : 3696+(0+(k-192)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound208 : k < 224
+  · have he := window_sound 16 12 0 3696 3712 mG4.1 _ _ t231 t232 period4_208 (k-208) (by omega)
+    have ha : 3696+(12+(k-208)) = 3500+k := by omega
+    have hb : 3712+(0+(k-208)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound224 : k < 240
+  · have he := window_sound 16 12 0 3712 3728 mG4.1 _ _ t232 t233 period4_224 (k-224) (by omega)
+    have ha : 3712+(12+(k-224)) = 3500+k := by omega
+    have hb : 3728+(0+(k-224)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound240 : k < 256
+  · have he := window_sound 16 12 0 3728 3744 mG4.1 _ _ t233 t234 period4_240 (k-240) (by omega)
+    have ha : 3728+(12+(k-240)) = 3500+k := by omega
+    have hb : 3744+(0+(k-240)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound256 : k < 272
+  · have he := window_sound 16 12 0 3744 3760 mG4.1 _ _ t234 t235 period4_256 (k-256) (by omega)
+    have ha : 3744+(12+(k-256)) = 3500+k := by omega
+    have hb : 3760+(0+(k-256)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  by_cases bound272 : k < 288
+  · have he := window_sound 16 12 0 3760 3776 mG4.1 _ _ t235 t236 period4_272 (k-272) (by omega)
+    have ha : 3760+(12+(k-272)) = 3500+k := by omega
+    have hb : 3776+(0+(k-272)) = 3500+(k+4) := by omega
+    rwa [ha, hb] at he
+  have he := window_sound 1 12 0 3776 3792 mG4.1 _ _ t236 t237 period4_288 (k-288) (by omega)
+  have ha : 3776+(12+(k-288)) = 3500+k := by omega
+  have hb : 3792+(0+(k-288)) = 3500+(k+4) := by omega
+  rwa [ha, hb] at he
 
-set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-lemma bp144_0 : periodBlock 100 144 3500 mG144.1 (S3.mk ckg35.1 ckre35.1 ckrd35.1) := by
-  unfold periodBlock
+def period144_0 : maskWindow 16 12 12 3488 3632 mG144.1 c218.1 c227.1 := by
+  unfold maskWindow
   decide +kernel
 
-set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-lemma bp144_100 : periodBlock 49 144 3600 mG144.1 (S3.mk ckg36.1 ckre36.1 ckrd36.1) := by
-  unfold periodBlock
+def period144_16 : maskWindow 16 12 12 3504 3648 mG144.1 c219.1 c228.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period144_32 : maskWindow 16 12 12 3520 3664 mG144.1 c220.1 c229.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period144_48 : maskWindow 16 12 12 3536 3680 mG144.1 c221.1 c230.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period144_64 : maskWindow 16 12 12 3552 3696 mG144.1 c222.1 c231.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period144_80 : maskWindow 16 12 12 3568 3712 mG144.1 c223.1 c232.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period144_96 : maskWindow 16 12 12 3584 3728 mG144.1 c224.1 c233.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period144_112 : maskWindow 16 12 12 3600 3744 mG144.1 c225.1 c234.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period144_128 : maskWindow 16 12 12 3616 3760 mG144.1 c226.1 c235.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period144_144 : maskWindow 5 12 12 3632 3776 mG144.1 c227.1 c236.1 := by
+  unfold maskWindow
   decide +kernel
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
 lemma allp144 (k : ℕ) (hk : k < 149) : ((iter3 k 3500 s0).g ^^^ (iter3 (k+144) 3500 s0).g) &&& mG144.1 = 0 := by
-  rw [← G_iter 3500 k s0 st_s0, ← G_iter 3500 (k+144) s0 st_s0, ← Nat.add_assoc]
-  by_cases h0 : k < 100
-  · have he := period_from_block 100 144 3500 mG144.1 _ st_3500 bp144_0 (k-0) (by omega)
-    have eq : 3500+(k-0)=3500+k := by omega
-    rwa [eq] at he
-  have he := period_from_block 49 144 3600 mG144.1 _ st_3600 bp144_100 (k-100) (by omega)
-  have eq : 3600+(k-100)=3500+k := by omega
-  rwa [eq] at he
+  rw [← G_iter 3500 k s0 st_s0, ← G_iter 3500 (k+144) s0 st_s0]
+  by_cases bound0 : k < 16
+  · have he := window_sound 16 12 12 3488 3632 mG144.1 _ _ t218 t227 period144_0 (k-0) (by omega)
+    have ha : 3488+(12+(k-0)) = 3500+k := by omega
+    have hb : 3632+(12+(k-0)) = 3500+(k+144) := by omega
+    rwa [ha, hb] at he
+  by_cases bound16 : k < 32
+  · have he := window_sound 16 12 12 3504 3648 mG144.1 _ _ t219 t228 period144_16 (k-16) (by omega)
+    have ha : 3504+(12+(k-16)) = 3500+k := by omega
+    have hb : 3648+(12+(k-16)) = 3500+(k+144) := by omega
+    rwa [ha, hb] at he
+  by_cases bound32 : k < 48
+  · have he := window_sound 16 12 12 3520 3664 mG144.1 _ _ t220 t229 period144_32 (k-32) (by omega)
+    have ha : 3520+(12+(k-32)) = 3500+k := by omega
+    have hb : 3664+(12+(k-32)) = 3500+(k+144) := by omega
+    rwa [ha, hb] at he
+  by_cases bound48 : k < 64
+  · have he := window_sound 16 12 12 3536 3680 mG144.1 _ _ t221 t230 period144_48 (k-48) (by omega)
+    have ha : 3536+(12+(k-48)) = 3500+k := by omega
+    have hb : 3680+(12+(k-48)) = 3500+(k+144) := by omega
+    rwa [ha, hb] at he
+  by_cases bound64 : k < 80
+  · have he := window_sound 16 12 12 3552 3696 mG144.1 _ _ t222 t231 period144_64 (k-64) (by omega)
+    have ha : 3552+(12+(k-64)) = 3500+k := by omega
+    have hb : 3696+(12+(k-64)) = 3500+(k+144) := by omega
+    rwa [ha, hb] at he
+  by_cases bound80 : k < 96
+  · have he := window_sound 16 12 12 3568 3712 mG144.1 _ _ t223 t232 period144_80 (k-80) (by omega)
+    have ha : 3568+(12+(k-80)) = 3500+k := by omega
+    have hb : 3712+(12+(k-80)) = 3500+(k+144) := by omega
+    rwa [ha, hb] at he
+  by_cases bound96 : k < 112
+  · have he := window_sound 16 12 12 3584 3728 mG144.1 _ _ t224 t233 period144_96 (k-96) (by omega)
+    have ha : 3584+(12+(k-96)) = 3500+k := by omega
+    have hb : 3728+(12+(k-96)) = 3500+(k+144) := by omega
+    rwa [ha, hb] at he
+  by_cases bound112 : k < 128
+  · have he := window_sound 16 12 12 3600 3744 mG144.1 _ _ t225 t234 period144_112 (k-112) (by omega)
+    have ha : 3600+(12+(k-112)) = 3500+k := by omega
+    have hb : 3744+(12+(k-112)) = 3500+(k+144) := by omega
+    rwa [ha, hb] at he
+  by_cases bound128 : k < 144
+  · have he := window_sound 16 12 12 3616 3760 mG144.1 _ _ t226 t235 period144_128 (k-128) (by omega)
+    have ha : 3616+(12+(k-128)) = 3500+k := by omega
+    have hb : 3760+(12+(k-128)) = 3500+(k+144) := by omega
+    rwa [ha, hb] at he
+  have he := window_sound 5 12 12 3632 3776 mG144.1 _ _ t227 t236 period144_144 (k-144) (by omega)
+  have ha : 3632+(12+(k-144)) = 3500+k := by omega
+  have hb : 3776+(12+(k-144)) = 3500+(k+144) := by omega
+  rwa [ha, hb] at he
 
-set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-lemma bp100_0 : periodBlock 100 100 3500 mG100.1 (S3.mk ckg35.1 ckre35.1 ckrd35.1) := by
-  unfold periodBlock
+def period100_0 : maskWindow 16 12 0 3488 3600 mG100.1 c218.1 c225.1 := by
+  unfold maskWindow
   decide +kernel
 
-set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-lemma bp100_100 : periodBlock 93 100 3600 mG100.1 (S3.mk ckg36.1 ckre36.1 ckrd36.1) := by
-  unfold periodBlock
+def period100_16 : maskWindow 16 12 0 3504 3616 mG100.1 c219.1 c226.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period100_32 : maskWindow 16 12 0 3520 3632 mG100.1 c220.1 c227.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period100_48 : maskWindow 16 12 0 3536 3648 mG100.1 c221.1 c228.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period100_64 : maskWindow 16 12 0 3552 3664 mG100.1 c222.1 c229.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period100_80 : maskWindow 16 12 0 3568 3680 mG100.1 c223.1 c230.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period100_96 : maskWindow 16 12 0 3584 3696 mG100.1 c224.1 c231.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period100_112 : maskWindow 16 12 0 3600 3712 mG100.1 c225.1 c232.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period100_128 : maskWindow 16 12 0 3616 3728 mG100.1 c226.1 c233.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period100_144 : maskWindow 16 12 0 3632 3744 mG100.1 c227.1 c234.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period100_160 : maskWindow 16 12 0 3648 3760 mG100.1 c228.1 c235.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period100_176 : maskWindow 16 12 0 3664 3776 mG100.1 c229.1 c236.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period100_192 : maskWindow 1 12 0 3680 3792 mG100.1 c230.1 c237.1 := by
+  unfold maskWindow
   decide +kernel
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
 lemma allp100 (k : ℕ) (hk : k < 193) : ((iter3 k 3500 s0).g ^^^ (iter3 (k+100) 3500 s0).g) &&& mG100.1 = 0 := by
-  rw [← G_iter 3500 k s0 st_s0, ← G_iter 3500 (k+100) s0 st_s0, ← Nat.add_assoc]
-  by_cases h0 : k < 100
-  · have he := period_from_block 100 100 3500 mG100.1 _ st_3500 bp100_0 (k-0) (by omega)
-    have eq : 3500+(k-0)=3500+k := by omega
-    rwa [eq] at he
-  have he := period_from_block 93 100 3600 mG100.1 _ st_3600 bp100_100 (k-100) (by omega)
-  have eq : 3600+(k-100)=3500+k := by omega
-  rwa [eq] at he
+  rw [← G_iter 3500 k s0 st_s0, ← G_iter 3500 (k+100) s0 st_s0]
+  by_cases bound0 : k < 16
+  · have he := window_sound 16 12 0 3488 3600 mG100.1 _ _ t218 t225 period100_0 (k-0) (by omega)
+    have ha : 3488+(12+(k-0)) = 3500+k := by omega
+    have hb : 3600+(0+(k-0)) = 3500+(k+100) := by omega
+    rwa [ha, hb] at he
+  by_cases bound16 : k < 32
+  · have he := window_sound 16 12 0 3504 3616 mG100.1 _ _ t219 t226 period100_16 (k-16) (by omega)
+    have ha : 3504+(12+(k-16)) = 3500+k := by omega
+    have hb : 3616+(0+(k-16)) = 3500+(k+100) := by omega
+    rwa [ha, hb] at he
+  by_cases bound32 : k < 48
+  · have he := window_sound 16 12 0 3520 3632 mG100.1 _ _ t220 t227 period100_32 (k-32) (by omega)
+    have ha : 3520+(12+(k-32)) = 3500+k := by omega
+    have hb : 3632+(0+(k-32)) = 3500+(k+100) := by omega
+    rwa [ha, hb] at he
+  by_cases bound48 : k < 64
+  · have he := window_sound 16 12 0 3536 3648 mG100.1 _ _ t221 t228 period100_48 (k-48) (by omega)
+    have ha : 3536+(12+(k-48)) = 3500+k := by omega
+    have hb : 3648+(0+(k-48)) = 3500+(k+100) := by omega
+    rwa [ha, hb] at he
+  by_cases bound64 : k < 80
+  · have he := window_sound 16 12 0 3552 3664 mG100.1 _ _ t222 t229 period100_64 (k-64) (by omega)
+    have ha : 3552+(12+(k-64)) = 3500+k := by omega
+    have hb : 3664+(0+(k-64)) = 3500+(k+100) := by omega
+    rwa [ha, hb] at he
+  by_cases bound80 : k < 96
+  · have he := window_sound 16 12 0 3568 3680 mG100.1 _ _ t223 t230 period100_80 (k-80) (by omega)
+    have ha : 3568+(12+(k-80)) = 3500+k := by omega
+    have hb : 3680+(0+(k-80)) = 3500+(k+100) := by omega
+    rwa [ha, hb] at he
+  by_cases bound96 : k < 112
+  · have he := window_sound 16 12 0 3584 3696 mG100.1 _ _ t224 t231 period100_96 (k-96) (by omega)
+    have ha : 3584+(12+(k-96)) = 3500+k := by omega
+    have hb : 3696+(0+(k-96)) = 3500+(k+100) := by omega
+    rwa [ha, hb] at he
+  by_cases bound112 : k < 128
+  · have he := window_sound 16 12 0 3600 3712 mG100.1 _ _ t225 t232 period100_112 (k-112) (by omega)
+    have ha : 3600+(12+(k-112)) = 3500+k := by omega
+    have hb : 3712+(0+(k-112)) = 3500+(k+100) := by omega
+    rwa [ha, hb] at he
+  by_cases bound128 : k < 144
+  · have he := window_sound 16 12 0 3616 3728 mG100.1 _ _ t226 t233 period100_128 (k-128) (by omega)
+    have ha : 3616+(12+(k-128)) = 3500+k := by omega
+    have hb : 3728+(0+(k-128)) = 3500+(k+100) := by omega
+    rwa [ha, hb] at he
+  by_cases bound144 : k < 160
+  · have he := window_sound 16 12 0 3632 3744 mG100.1 _ _ t227 t234 period100_144 (k-144) (by omega)
+    have ha : 3632+(12+(k-144)) = 3500+k := by omega
+    have hb : 3744+(0+(k-144)) = 3500+(k+100) := by omega
+    rwa [ha, hb] at he
+  by_cases bound160 : k < 176
+  · have he := window_sound 16 12 0 3648 3760 mG100.1 _ _ t228 t235 period100_160 (k-160) (by omega)
+    have ha : 3648+(12+(k-160)) = 3500+k := by omega
+    have hb : 3760+(0+(k-160)) = 3500+(k+100) := by omega
+    rwa [ha, hb] at he
+  by_cases bound176 : k < 192
+  · have he := window_sound 16 12 0 3664 3776 mG100.1 _ _ t229 t236 period100_176 (k-176) (by omega)
+    have ha : 3664+(12+(k-176)) = 3500+k := by omega
+    have hb : 3776+(0+(k-176)) = 3500+(k+100) := by omega
+    rwa [ha, hb] at he
+  have he := window_sound 1 12 0 3680 3792 mG100.1 _ _ t230 t237 period100_192 (k-192) (by omega)
+  have ha : 3680+(12+(k-192)) = 3500+k := by omega
+  have hb : 3792+(0+(k-192)) = 3500+(k+100) := by omega
+  rwa [ha, hb] at he
 
-set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-lemma bp28_0 : periodBlock 100 28 3500 mG28.1 (S3.mk ckg35.1 ckre35.1 ckrd35.1) := by
-  unfold periodBlock
+def period28_0 : maskWindow 16 12 8 3488 3520 mG28.1 c218.1 c220.1 := by
+  unfold maskWindow
   decide +kernel
 
-set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-lemma bp28_100 : periodBlock 100 28 3600 mG28.1 (S3.mk ckg36.1 ckre36.1 ckrd36.1) := by
-  unfold periodBlock
+def period28_16 : maskWindow 16 12 8 3504 3536 mG28.1 c219.1 c221.1 := by
+  unfold maskWindow
   decide +kernel
 
-set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-lemma bp28_200 : periodBlock 65 28 3700 mG28.1 (S3.mk ckg37.1 ckre37.1 ckrd37.1) := by
-  unfold periodBlock
+def period28_32 : maskWindow 16 12 8 3520 3552 mG28.1 c220.1 c222.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period28_48 : maskWindow 16 12 8 3536 3568 mG28.1 c221.1 c223.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period28_64 : maskWindow 16 12 8 3552 3584 mG28.1 c222.1 c224.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period28_80 : maskWindow 16 12 8 3568 3600 mG28.1 c223.1 c225.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period28_96 : maskWindow 16 12 8 3584 3616 mG28.1 c224.1 c226.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period28_112 : maskWindow 16 12 8 3600 3632 mG28.1 c225.1 c227.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period28_128 : maskWindow 16 12 8 3616 3648 mG28.1 c226.1 c228.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period28_144 : maskWindow 16 12 8 3632 3664 mG28.1 c227.1 c229.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period28_160 : maskWindow 16 12 8 3648 3680 mG28.1 c228.1 c230.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period28_176 : maskWindow 16 12 8 3664 3696 mG28.1 c229.1 c231.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period28_192 : maskWindow 16 12 8 3680 3712 mG28.1 c230.1 c232.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period28_208 : maskWindow 16 12 8 3696 3728 mG28.1 c231.1 c233.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period28_224 : maskWindow 16 12 8 3712 3744 mG28.1 c232.1 c234.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period28_240 : maskWindow 16 12 8 3728 3760 mG28.1 c233.1 c235.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period28_256 : maskWindow 9 12 8 3744 3776 mG28.1 c234.1 c236.1 := by
+  unfold maskWindow
   decide +kernel
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
 lemma allp28 (k : ℕ) (hk : k < 265) : ((iter3 k 3500 s0).g ^^^ (iter3 (k+28) 3500 s0).g) &&& mG28.1 = 0 := by
-  rw [← G_iter 3500 k s0 st_s0, ← G_iter 3500 (k+28) s0 st_s0, ← Nat.add_assoc]
-  by_cases h0 : k < 100
-  · have he := period_from_block 100 28 3500 mG28.1 _ st_3500 bp28_0 (k-0) (by omega)
-    have eq : 3500+(k-0)=3500+k := by omega
-    rwa [eq] at he
-  by_cases h100 : k < 200
-  · have he := period_from_block 100 28 3600 mG28.1 _ st_3600 bp28_100 (k-100) (by omega)
-    have eq : 3600+(k-100)=3500+k := by omega
-    rwa [eq] at he
-  have he := period_from_block 65 28 3700 mG28.1 _ st_3700 bp28_200 (k-200) (by omega)
-  have eq : 3700+(k-200)=3500+k := by omega
-  rwa [eq] at he
+  rw [← G_iter 3500 k s0 st_s0, ← G_iter 3500 (k+28) s0 st_s0]
+  by_cases bound0 : k < 16
+  · have he := window_sound 16 12 8 3488 3520 mG28.1 _ _ t218 t220 period28_0 (k-0) (by omega)
+    have ha : 3488+(12+(k-0)) = 3500+k := by omega
+    have hb : 3520+(8+(k-0)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  by_cases bound16 : k < 32
+  · have he := window_sound 16 12 8 3504 3536 mG28.1 _ _ t219 t221 period28_16 (k-16) (by omega)
+    have ha : 3504+(12+(k-16)) = 3500+k := by omega
+    have hb : 3536+(8+(k-16)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  by_cases bound32 : k < 48
+  · have he := window_sound 16 12 8 3520 3552 mG28.1 _ _ t220 t222 period28_32 (k-32) (by omega)
+    have ha : 3520+(12+(k-32)) = 3500+k := by omega
+    have hb : 3552+(8+(k-32)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  by_cases bound48 : k < 64
+  · have he := window_sound 16 12 8 3536 3568 mG28.1 _ _ t221 t223 period28_48 (k-48) (by omega)
+    have ha : 3536+(12+(k-48)) = 3500+k := by omega
+    have hb : 3568+(8+(k-48)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  by_cases bound64 : k < 80
+  · have he := window_sound 16 12 8 3552 3584 mG28.1 _ _ t222 t224 period28_64 (k-64) (by omega)
+    have ha : 3552+(12+(k-64)) = 3500+k := by omega
+    have hb : 3584+(8+(k-64)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  by_cases bound80 : k < 96
+  · have he := window_sound 16 12 8 3568 3600 mG28.1 _ _ t223 t225 period28_80 (k-80) (by omega)
+    have ha : 3568+(12+(k-80)) = 3500+k := by omega
+    have hb : 3600+(8+(k-80)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  by_cases bound96 : k < 112
+  · have he := window_sound 16 12 8 3584 3616 mG28.1 _ _ t224 t226 period28_96 (k-96) (by omega)
+    have ha : 3584+(12+(k-96)) = 3500+k := by omega
+    have hb : 3616+(8+(k-96)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  by_cases bound112 : k < 128
+  · have he := window_sound 16 12 8 3600 3632 mG28.1 _ _ t225 t227 period28_112 (k-112) (by omega)
+    have ha : 3600+(12+(k-112)) = 3500+k := by omega
+    have hb : 3632+(8+(k-112)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  by_cases bound128 : k < 144
+  · have he := window_sound 16 12 8 3616 3648 mG28.1 _ _ t226 t228 period28_128 (k-128) (by omega)
+    have ha : 3616+(12+(k-128)) = 3500+k := by omega
+    have hb : 3648+(8+(k-128)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  by_cases bound144 : k < 160
+  · have he := window_sound 16 12 8 3632 3664 mG28.1 _ _ t227 t229 period28_144 (k-144) (by omega)
+    have ha : 3632+(12+(k-144)) = 3500+k := by omega
+    have hb : 3664+(8+(k-144)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  by_cases bound160 : k < 176
+  · have he := window_sound 16 12 8 3648 3680 mG28.1 _ _ t228 t230 period28_160 (k-160) (by omega)
+    have ha : 3648+(12+(k-160)) = 3500+k := by omega
+    have hb : 3680+(8+(k-160)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  by_cases bound176 : k < 192
+  · have he := window_sound 16 12 8 3664 3696 mG28.1 _ _ t229 t231 period28_176 (k-176) (by omega)
+    have ha : 3664+(12+(k-176)) = 3500+k := by omega
+    have hb : 3696+(8+(k-176)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  by_cases bound192 : k < 208
+  · have he := window_sound 16 12 8 3680 3712 mG28.1 _ _ t230 t232 period28_192 (k-192) (by omega)
+    have ha : 3680+(12+(k-192)) = 3500+k := by omega
+    have hb : 3712+(8+(k-192)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  by_cases bound208 : k < 224
+  · have he := window_sound 16 12 8 3696 3728 mG28.1 _ _ t231 t233 period28_208 (k-208) (by omega)
+    have ha : 3696+(12+(k-208)) = 3500+k := by omega
+    have hb : 3728+(8+(k-208)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  by_cases bound224 : k < 240
+  · have he := window_sound 16 12 8 3712 3744 mG28.1 _ _ t232 t234 period28_224 (k-224) (by omega)
+    have ha : 3712+(12+(k-224)) = 3500+k := by omega
+    have hb : 3744+(8+(k-224)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  by_cases bound240 : k < 256
+  · have he := window_sound 16 12 8 3728 3760 mG28.1 _ _ t233 t235 period28_240 (k-240) (by omega)
+    have ha : 3728+(12+(k-240)) = 3500+k := by omega
+    have hb : 3760+(8+(k-240)) = 3500+(k+28) := by omega
+    rwa [ha, hb] at he
+  have he := window_sound 9 12 8 3744 3776 mG28.1 _ _ t234 t236 period28_256 (k-256) (by omega)
+  have ha : 3744+(12+(k-256)) = 3500+k := by omega
+  have hb : 3776+(8+(k-256)) = 3500+(k+28) := by omega
+  rwa [ha, hb] at he
 
-set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-lemma bp44_0 : periodBlock 100 44 3500 mG44.1 (S3.mk ckg35.1 ckre35.1 ckrd35.1) := by
-  unfold periodBlock
+def period44_0 : maskWindow 16 12 8 3488 3536 mG44.1 c218.1 c221.1 := by
+  unfold maskWindow
   decide +kernel
 
-set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-lemma bp44_100 : periodBlock 100 44 3600 mG44.1 (S3.mk ckg36.1 ckre36.1 ckrd36.1) := by
-  unfold periodBlock
+def period44_16 : maskWindow 16 12 8 3504 3552 mG44.1 c219.1 c222.1 := by
+  unfold maskWindow
   decide +kernel
 
-set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
-lemma bp44_200 : periodBlock 49 44 3700 mG44.1 (S3.mk ckg37.1 ckre37.1 ckrd37.1) := by
-  unfold periodBlock
+def period44_32 : maskWindow 16 12 8 3520 3568 mG44.1 c220.1 c223.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period44_48 : maskWindow 16 12 8 3536 3584 mG44.1 c221.1 c224.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period44_64 : maskWindow 16 12 8 3552 3600 mG44.1 c222.1 c225.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period44_80 : maskWindow 16 12 8 3568 3616 mG44.1 c223.1 c226.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period44_96 : maskWindow 16 12 8 3584 3632 mG44.1 c224.1 c227.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period44_112 : maskWindow 16 12 8 3600 3648 mG44.1 c225.1 c228.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period44_128 : maskWindow 16 12 8 3616 3664 mG44.1 c226.1 c229.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period44_144 : maskWindow 16 12 8 3632 3680 mG44.1 c227.1 c230.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period44_160 : maskWindow 16 12 8 3648 3696 mG44.1 c228.1 c231.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period44_176 : maskWindow 16 12 8 3664 3712 mG44.1 c229.1 c232.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period44_192 : maskWindow 16 12 8 3680 3728 mG44.1 c230.1 c233.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period44_208 : maskWindow 16 12 8 3696 3744 mG44.1 c231.1 c234.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period44_224 : maskWindow 16 12 8 3712 3760 mG44.1 c232.1 c235.1 := by
+  unfold maskWindow
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+def period44_240 : maskWindow 9 12 8 3728 3776 mG44.1 c233.1 c236.1 := by
+  unfold maskWindow
   decide +kernel
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
 lemma allp44 (k : ℕ) (hk : k < 249) : ((iter3 k 3500 s0).g ^^^ (iter3 (k+44) 3500 s0).g) &&& mG44.1 = 0 := by
-  rw [← G_iter 3500 k s0 st_s0, ← G_iter 3500 (k+44) s0 st_s0, ← Nat.add_assoc]
-  by_cases h0 : k < 100
-  · have he := period_from_block 100 44 3500 mG44.1 _ st_3500 bp44_0 (k-0) (by omega)
-    have eq : 3500+(k-0)=3500+k := by omega
-    rwa [eq] at he
-  by_cases h100 : k < 200
-  · have he := period_from_block 100 44 3600 mG44.1 _ st_3600 bp44_100 (k-100) (by omega)
-    have eq : 3600+(k-100)=3500+k := by omega
-    rwa [eq] at he
-  have he := period_from_block 49 44 3700 mG44.1 _ st_3700 bp44_200 (k-200) (by omega)
-  have eq : 3700+(k-200)=3500+k := by omega
-  rwa [eq] at he
+  rw [← G_iter 3500 k s0 st_s0, ← G_iter 3500 (k+44) s0 st_s0]
+  by_cases bound0 : k < 16
+  · have he := window_sound 16 12 8 3488 3536 mG44.1 _ _ t218 t221 period44_0 (k-0) (by omega)
+    have ha : 3488+(12+(k-0)) = 3500+k := by omega
+    have hb : 3536+(8+(k-0)) = 3500+(k+44) := by omega
+    rwa [ha, hb] at he
+  by_cases bound16 : k < 32
+  · have he := window_sound 16 12 8 3504 3552 mG44.1 _ _ t219 t222 period44_16 (k-16) (by omega)
+    have ha : 3504+(12+(k-16)) = 3500+k := by omega
+    have hb : 3552+(8+(k-16)) = 3500+(k+44) := by omega
+    rwa [ha, hb] at he
+  by_cases bound32 : k < 48
+  · have he := window_sound 16 12 8 3520 3568 mG44.1 _ _ t220 t223 period44_32 (k-32) (by omega)
+    have ha : 3520+(12+(k-32)) = 3500+k := by omega
+    have hb : 3568+(8+(k-32)) = 3500+(k+44) := by omega
+    rwa [ha, hb] at he
+  by_cases bound48 : k < 64
+  · have he := window_sound 16 12 8 3536 3584 mG44.1 _ _ t221 t224 period44_48 (k-48) (by omega)
+    have ha : 3536+(12+(k-48)) = 3500+k := by omega
+    have hb : 3584+(8+(k-48)) = 3500+(k+44) := by omega
+    rwa [ha, hb] at he
+  by_cases bound64 : k < 80
+  · have he := window_sound 16 12 8 3552 3600 mG44.1 _ _ t222 t225 period44_64 (k-64) (by omega)
+    have ha : 3552+(12+(k-64)) = 3500+k := by omega
+    have hb : 3600+(8+(k-64)) = 3500+(k+44) := by omega
+    rwa [ha, hb] at he
+  by_cases bound80 : k < 96
+  · have he := window_sound 16 12 8 3568 3616 mG44.1 _ _ t223 t226 period44_80 (k-80) (by omega)
+    have ha : 3568+(12+(k-80)) = 3500+k := by omega
+    have hb : 3616+(8+(k-80)) = 3500+(k+44) := by omega
+    rwa [ha, hb] at he
+  by_cases bound96 : k < 112
+  · have he := window_sound 16 12 8 3584 3632 mG44.1 _ _ t224 t227 period44_96 (k-96) (by omega)
+    have ha : 3584+(12+(k-96)) = 3500+k := by omega
+    have hb : 3632+(8+(k-96)) = 3500+(k+44) := by omega
+    rwa [ha, hb] at he
+  by_cases bound112 : k < 128
+  · have he := window_sound 16 12 8 3600 3648 mG44.1 _ _ t225 t228 period44_112 (k-112) (by omega)
+    have ha : 3600+(12+(k-112)) = 3500+k := by omega
+    have hb : 3648+(8+(k-112)) = 3500+(k+44) := by omega
+    rwa [ha, hb] at he
+  by_cases bound128 : k < 144
+  · have he := window_sound 16 12 8 3616 3664 mG44.1 _ _ t226 t229 period44_128 (k-128) (by omega)
+    have ha : 3616+(12+(k-128)) = 3500+k := by omega
+    have hb : 3664+(8+(k-128)) = 3500+(k+44) := by omega
+    rwa [ha, hb] at he
+  by_cases bound144 : k < 160
+  · have he := window_sound 16 12 8 3632 3680 mG44.1 _ _ t227 t230 period44_144 (k-144) (by omega)
+    have ha : 3632+(12+(k-144)) = 3500+k := by omega
+    have hb : 3680+(8+(k-144)) = 3500+(k+44) := by omega
+    rwa [ha, hb] at he
+  by_cases bound160 : k < 176
+  · have he := window_sound 16 12 8 3648 3696 mG44.1 _ _ t228 t231 period44_160 (k-160) (by omega)
+    have ha : 3648+(12+(k-160)) = 3500+k := by omega
+    have hb : 3696+(8+(k-160)) = 3500+(k+44) := by omega
+    rwa [ha, hb] at he
+  by_cases bound176 : k < 192
+  · have he := window_sound 16 12 8 3664 3712 mG44.1 _ _ t229 t232 period44_176 (k-176) (by omega)
+    have ha : 3664+(12+(k-176)) = 3500+k := by omega
+    have hb : 3712+(8+(k-176)) = 3500+(k+44) := by omega
+    rwa [ha, hb] at he
+  by_cases bound192 : k < 208
+  · have he := window_sound 16 12 8 3680 3728 mG44.1 _ _ t230 t233 period44_192 (k-192) (by omega)
+    have ha : 3680+(12+(k-192)) = 3500+k := by omega
+    have hb : 3728+(8+(k-192)) = 3500+(k+44) := by omega
+    rwa [ha, hb] at he
+  by_cases bound208 : k < 224
+  · have he := window_sound 16 12 8 3696 3744 mG44.1 _ _ t231 t234 period44_208 (k-208) (by omega)
+    have ha : 3696+(12+(k-208)) = 3500+k := by omega
+    have hb : 3744+(8+(k-208)) = 3500+(k+44) := by omega
+    rwa [ha, hb] at he
+  by_cases bound224 : k < 240
+  · have he := window_sound 16 12 8 3712 3760 mG44.1 _ _ t232 t235 period44_224 (k-224) (by omega)
+    have ha : 3712+(12+(k-224)) = 3500+k := by omega
+    have hb : 3760+(8+(k-224)) = 3500+(k+44) := by omega
+    rwa [ha, hb] at he
+  have he := window_sound 9 12 8 3728 3776 mG44.1 _ _ t233 t236 period44_240 (k-240) (by omega)
+  have ha : 3728+(12+(k-240)) = 3500+k := by omega
+  have hb : 3776+(8+(k-240)) = 3500+(k+44) := by omega
+  rwa [ha, hb] at he
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 1000000 in
